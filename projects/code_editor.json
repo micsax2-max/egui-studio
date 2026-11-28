@@ -3,8 +3,12 @@
   "nodes": [
     {
       "id": 1,
+      "col_span": 4,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
       "widget": {
         "TopMenuBar": {
+          "brand": "Code Editor",
           "menus": [
             {
               "title": "File",
@@ -53,12 +57,17 @@
                 }
               ]
             }
-          ]
+          ],
+          "quick_actions": [],
+          "right_actions": []
         }
       }
     },
     {
       "id": 2,
+      "col_span": 4,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
       "widget": {
         "SidePanel": {
           "id": "explorer_panel",
@@ -67,6 +76,9 @@
           "children": [
             {
               "id": 3,
+              "col_span": 4,
+              "offset_x": 0.0,
+              "offset_y": 0.0,
               "widget": {
                 "Heading": {
                   "text": "Code Explorer"
@@ -75,6 +87,9 @@
             },
             {
               "id": 4,
+              "col_span": 4,
+              "offset_x": 0.0,
+              "offset_y": 0.0,
               "widget": {
                 "TextInput": {
                   "label": "File:",
@@ -87,11 +102,17 @@
             },
             {
               "id": 5,
+              "col_span": 4,
+              "offset_x": 0.0,
+              "offset_y": 0.0,
               "widget": {
                 "Horizontal": {
                   "children": [
                     {
                       "id": 6,
+                      "col_span": 4,
+                      "offset_x": 0.0,
+                      "offset_y": 0.0,
                       "widget": {
                         "Button": {
                           "label": "Pick...",
@@ -101,6 +122,9 @@
                     },
                     {
                       "id": 7,
+                      "col_span": 4,
+                      "offset_x": 0.0,
+                      "offset_y": 0.0,
                       "widget": {
                         "Button": {
                           "label": "Open",
@@ -110,6 +134,9 @@
                     },
                     {
                       "id": 8,
+                      "col_span": 4,
+                      "offset_x": 0.0,
+                      "offset_y": 0.0,
                       "widget": {
                         "Button": {
                           "label": "Save",
@@ -123,6 +150,9 @@
             },
             {
               "id": 9,
+              "col_span": 4,
+              "offset_x": 0.0,
+              "offset_y": 0.0,
               "widget": {
                 "CollapsingHeader": {
                   "title": "Terminal",
@@ -130,6 +160,9 @@
                   "children": [
                     {
                       "id": 10,
+                      "col_span": 4,
+                      "offset_x": 0.0,
+                      "offset_y": 0.0,
                       "widget": {
                         "TextInput": {
                           "label": "Cmd:",
@@ -142,11 +175,17 @@
                     },
                     {
                       "id": 11,
+                      "col_span": 4,
+                      "offset_x": 0.0,
+                      "offset_y": 0.0,
                       "widget": {
                         "Horizontal": {
                           "children": [
                             {
                               "id": 12,
+                              "col_span": 4,
+                              "offset_x": 0.0,
+                              "offset_y": 0.0,
                               "widget": {
                                 "Button": {
                                   "label": "Run",
@@ -156,6 +195,9 @@
                             },
                             {
                               "id": 13,
+                              "col_span": 4,
+                              "offset_x": 0.0,
+                              "offset_y": 0.0,
                               "widget": {
                                 "Button": {
                                   "label": "Clear",
@@ -169,6 +211,9 @@
                     },
                     {
                       "id": 14,
+                      "col_span": 4,
+                      "offset_x": 0.0,
+                      "offset_y": 0.0,
                       "widget": {
                         "ScrollArea": {
                           "id": "term_scroll",
@@ -178,6 +223,9 @@
                           "children": [
                             {
                               "id": 15,
+                              "col_span": 4,
+                              "offset_x": 0.0,
+                              "offset_y": 0.0,
                               "widget": {
                                 "TextInput": {
                                   "label": "",
@@ -198,6 +246,9 @@
             },
             {
               "id": 16,
+              "col_span": 4,
+              "offset_x": 0.0,
+              "offset_y": 0.0,
               "widget": {
                 "CollapsingHeader": {
                   "title": "Activity Log",
@@ -205,6 +256,9 @@
                   "children": [
                     {
                       "id": 17,
+                      "col_span": 4,
+                      "offset_x": 0.0,
+                      "offset_y": 0.0,
                       "widget": {
                         "TextInput": {
                           "label": "",
@@ -225,11 +279,17 @@
     },
     {
       "id": 18,
+      "col_span": 4,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
       "widget": {
         "Horizontal": {
           "children": [
             {
               "id": 19,
+              "col_span": 4,
+              "offset_x": 0.0,
+              "offset_y": 0.0,
               "widget": {
                 "TextInput": {
                   "label": "Status:",
@@ -242,6 +302,9 @@
             },
             {
               "id": 20,
+              "col_span": 4,
+              "offset_x": 0.0,
+              "offset_y": 0.0,
               "widget": {
                 "TextInput": {
                   "label": "Shell:",
@@ -258,6 +321,9 @@
     },
     {
       "id": 21,
+      "col_span": 4,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
       "widget": {
         "ScrollArea": {
           "id": "editor_scroll",
@@ -267,6 +333,9 @@
           "children": [
             {
               "id": 22,
+              "col_span": 4,
+              "offset_x": 0.0,
+              "offset_y": 0.0,
               "widget": {
                 "TextInput": {
                   "label": "",

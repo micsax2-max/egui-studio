@@ -34,11 +34,21 @@ pub fn generate_rust_code(nodes: &[CanvasNode], assets: &[AssetEntry]) -> String
 
     out.push_str("pub fn render_ui(ctx: &egui::Context, bus: &mut DataBus) {\n");
 
-    // 1. Emit TopMenuBars first
+    // 1. Emit TopMenuBars first (Brand + Dropdown Menus + Direct Action Buttons + Right-Aligned Actions)
     for node in nodes {
-        if let WidgetNode::TopMenuBar { menus } = &node.widget {
+        if let WidgetNode::TopMenuBar {
+            brand,
+            menus,
+            quick_actions,
+            right_actions,
+        } = &node.widget
+        {
             out.push_str("    egui::TopBottomPanel::top(\"top_menu_bar\").show(ctx, |ui| {\n");
             out.push_str("        egui::menu::bar(ui, |ui| {\n");
+            if !brand.trim().is_empty() {
+                out.push_str(&format!("            ui.strong({:?});\n", brand));
+                out.push_str("            ui.separator();\n");
+            }
             for menu in menus {
                 out.push_str(&format!(
                     "            ui.menu_button({:?}, |ui| {{\n",
@@ -59,12 +69,89 @@ pub fn generate_rust_code(nodes: &[CanvasNode], assets: &[AssetEntry]) -> String
                 }
                 out.push_str("            });\n");
             }
+            if !quick_actions.is_empty() {
+                out.push_str("            ui.separator();\n");
+                for action in quick_actions {
+                    let event_key = clean_key(&action.action_fn, "nav.action");
+                    out.push_str(&format!(
+                        "            if ui.button({:?}).clicked() {{\n",
+                        action.label
+                    ));
+                    out.push_str(&format!("                bus.emit({:?});\n", event_key));
+                    out.push_str("            }\n");
+                }
+            }
+            if !right_actions.is_empty() {
+                out.push_str(
+                    "            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {\n",
+                );
+                for action in right_actions.iter().rev() {
+                    let event_key = clean_key(&action.action_fn, "nav.right_action");
+                    out.push_str(&format!(
+                        "                if ui.button({:?}).clicked() {{\n",
+                        action.label
+                    ));
+                    out.push_str(&format!(
+                        "                    bus.emit({:?});\n",
+                        event_key
+                    ));
+                    out.push_str("                }\n");
+                }
+                out.push_str("            });\n");
+            }
             out.push_str("        });\n");
             out.push_str("    });\n\n");
         }
     }
 
-    // 2. Emit SidePanels before CentralPanel
+    // 2. Emit BottomBars (Footer / Status Bar — must precede CentralPanel in egui)
+    for node in nodes {
+        if let WidgetNode::BottomBar {
+            left_text,
+            status_var,
+            right_text,
+            actions,
+        } = &node.widget
+        {
+            out.push_str(
+                "    egui::TopBottomPanel::bottom(\"bottom_status_bar\").show(ctx, |ui| {\n",
+            );
+            out.push_str("        ui.horizontal(|ui| {\n");
+            if !left_text.trim().is_empty() {
+                out.push_str(&format!("            ui.label({:?});\n", left_text));
+            }
+            if !status_var.trim().is_empty() {
+                let key = clean_key(status_var, "io.status");
+                out.push_str(&format!(
+                    "            if let Some(st) = bus.strings.get({:?}) {{ ui.separator(); ui.label(st); }}\n",
+                    key
+                ));
+            }
+            if !actions.is_empty() || !right_text.trim().is_empty() {
+                out.push_str(
+                    "            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {\n",
+                );
+                if !right_text.trim().is_empty() {
+                    out.push_str(&format!(
+                        "                ui.label(egui::RichText::new({:?}).small().weak());\n",
+                        right_text
+                    ));
+                }
+                for act in actions.iter().rev() {
+                    let ev = clean_key(&act.action_fn, "footer.action");
+                    out.push_str(&format!(
+                        "                if ui.small_button({:?}).clicked() {{ bus.emit({:?}); }}\n",
+                        act.label, ev
+                    ));
+                }
+                out.push_str("            });\n");
+            }
+            out.push_str("        });\n");
+            out.push_str("    });\n\n");
+        }
+    }
+
+    // 3. Emit SidePanels before CentralPanel
     for node in nodes {
         if let WidgetNode::SidePanel {
             id,
@@ -128,6 +215,27 @@ pub fn generate_rust_code(nodes: &[CanvasNode], assets: &[AssetEntry]) -> String
 
 fn emit_widget_code(node: &CanvasNode, assets: &[AssetEntry], out: &mut String, indent: usize) {
     let pad = " ".repeat(indent);
+    if node.offset_y.abs() > 0.01 {
+        out.push_str(&format!("{}ui.add_space({:.1}_f32);\n", pad, node.offset_y.max(0.0)));
+    }
+    if node.offset_x.abs() > 0.01 {
+        out.push_str(&format!("{}ui.horizontal(|ui| {{\n", pad));
+        out.push_str(&format!(
+            "{}    ui.add_space({:.1}_f32);\n",
+            pad,
+            node.offset_x.max(0.0)
+        ));
+        out.push_str(&format!("{}    ui.vertical(|ui| {{\n", pad));
+        emit_widget_inner(node, assets, out, indent + 8);
+        out.push_str(&format!("{}    }});\n", pad));
+        out.push_str(&format!("{}}});\n", pad));
+        return;
+    }
+    emit_widget_inner(node, assets, out, indent);
+}
+
+fn emit_widget_inner(node: &CanvasNode, assets: &[AssetEntry], out: &mut String, indent: usize) {
+    let pad = " ".repeat(indent);
     match &node.widget {
         WidgetNode::Horizontal { children } => {
             out.push_str(&format!("{}ui.horizontal(|ui| {{\n", pad));
@@ -186,6 +294,65 @@ fn emit_widget_code(node: &CanvasNode, assets: &[AssetEntry], out: &mut String, 
             }
             out.push_str(&format!("{}    }});\n", pad));
         }
+        WidgetNode::GridRow12 { gap, children, .. } => {
+            out.push_str(&format!("{}{{\n", pad));
+            out.push_str(&format!(
+                "{}    let avail_w = ui.available_width().max(120.0);\n",
+                pad
+            ));
+            out.push_str(&format!("{}    let gap = {:.1}_f32;\n", pad, gap));
+            out.push_str(&format!(
+                "{}    let col_w = ((avail_w - gap * 11.0) / 12.0).max(8.0);\n",
+                pad
+            ));
+            // Pack children into wrapped 12-column rows
+            let mut rows: Vec<Vec<&CanvasNode>> = Vec::new();
+            let mut cur_row: Vec<&CanvasNode> = Vec::new();
+            let mut used: u8 = 0;
+            for child in children {
+                let span = child.col_span.clamp(1, 12);
+                if used > 0 && used + span > 12 {
+                    rows.push(cur_row);
+                    cur_row = Vec::new();
+                    used = 0;
+                }
+                cur_row.push(child);
+                used += span;
+            }
+            if !cur_row.is_empty() {
+                rows.push(cur_row);
+            }
+            for row in rows {
+                out.push_str(&format!("{}    ui.horizontal_top(|ui| {{\n", pad));
+                out.push_str(&format!("{}        ui.set_max_width(avail_w);\n", pad));
+                out.push_str(&format!("{}        ui.spacing_mut().item_spacing.x = gap;\n", pad));
+                for child in row {
+                    let span = child.col_span.clamp(1, 12);
+                    out.push_str(&format!(
+                        "{}        let cell_w = (col_w * {span}.0 + gap * ({span}.0 - 1.0)).max(24.0);\n",
+                        pad
+                    ));
+                    out.push_str(&format!(
+                        "{}        ui.allocate_ui_with_layout(egui::vec2(cell_w, 0.0), egui::Layout::top_down(egui::Align::LEFT), |ui| {{\n",
+                        pad
+                    ));
+                    out.push_str(&format!("{}            ui.set_width(cell_w);\n", pad));
+                    out.push_str(&format!("{}            ui.set_max_width(cell_w);\n", pad));
+                    out.push_str(&format!(
+                        "{}            ui.style_mut().spacing.text_edit_width = (cell_w - 72.0).clamp(36.0, 200.0);\n",
+                        pad
+                    ));
+                    out.push_str(&format!(
+                        "{}            ui.style_mut().spacing.slider_width = (cell_w - 92.0).clamp(36.0, 150.0);\n",
+                        pad
+                    ));
+                    emit_widget_code(child, assets, out, indent + 12);
+                    out.push_str(&format!("{}        }});\n", pad));
+                }
+                out.push_str(&format!("{}    }});\n", pad));
+            }
+            out.push_str(&format!("{}}}\n", pad));
+        }
         WidgetNode::CollapsingHeader {
             title,
             default_open,
@@ -227,7 +394,7 @@ fn emit_widget_code(node: &CanvasNode, assets: &[AssetEntry], out: &mut String, 
             let ctor = if *multiline {
                 "egui::TextEdit::multiline(val)"
             } else {
-                "egui::TextEdit::singleline(val)"
+                "egui::TextEdit::singleline(val).desired_width((ui.available_width() - 4.0).clamp(48.0, 260.0))"
             };
             let mut edit_expr = ctor.to_owned();
             if *code_editor {
@@ -484,6 +651,7 @@ fn emit_widget_code(node: &CanvasNode, assets: &[AssetEntry], out: &mut String, 
             out.push_str(&format!("{}}}\n", pad));
         }
         WidgetNode::TopMenuBar { .. }
+        | WidgetNode::BottomBar { .. }
         | WidgetNode::SidePanel { .. }
         | WidgetNode::Window { .. } => {}
     }

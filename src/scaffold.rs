@@ -438,7 +438,11 @@ mod tests {
         let nodes = vec![
             CanvasNode {
                 id: 1,
+                col_span: 4,
+                offset_x: 0.0,
+                offset_y: 0.0,
                 widget: WidgetNode::TopMenuBar {
+                    brand: "Code Editor".to_owned(),
                     menus: vec![
                         MenuSpec {
                             title: "File".to_owned(),
@@ -488,10 +492,15 @@ mod tests {
                             ],
                         },
                     ],
+                    quick_actions: Vec::new(),
+                    right_actions: Vec::new(),
                 },
             },
             CanvasNode {
                 id: 2,
+                col_span: 4,
+                offset_x: 0.0,
+                offset_y: 0.0,
                 widget: WidgetNode::SidePanel {
                     id: "explorer_panel".to_owned(),
                     is_left: true,
@@ -499,12 +508,18 @@ mod tests {
                     children: vec![
                         CanvasNode {
                             id: 3,
+                            col_span: 4,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::Heading {
                                 text: "Code Explorer".to_owned(),
                             },
                         },
                         CanvasNode {
                             id: 4,
+                            col_span: 4,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::TextInput {
                                 label: "File:".to_owned(),
                                 state_var: "io.path".to_owned(),
@@ -515,10 +530,16 @@ mod tests {
                         },
                         CanvasNode {
                             id: 5,
+                            col_span: 4,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::Horizontal {
                                 children: vec![
                                     CanvasNode {
                                         id: 6,
+                                        col_span: 4,
+                                        offset_x: 0.0,
+                                        offset_y: 0.0,
                                         widget: WidgetNode::Button {
                                             label: "Pick...".to_owned(),
                                             action_fn: "file.pick_file".to_owned(),
@@ -526,6 +547,9 @@ mod tests {
                                     },
                                     CanvasNode {
                                         id: 7,
+                                        col_span: 4,
+                                        offset_x: 0.0,
+                                        offset_y: 0.0,
                                         widget: WidgetNode::Button {
                                             label: "Open".to_owned(),
                                             action_fn: "io.read".to_owned(),
@@ -533,6 +557,9 @@ mod tests {
                                     },
                                     CanvasNode {
                                         id: 8,
+                                        col_span: 4,
+                                        offset_x: 0.0,
+                                        offset_y: 0.0,
                                         widget: WidgetNode::Button {
                                             label: "Save".to_owned(),
                                             action_fn: "io.write".to_owned(),
@@ -543,12 +570,18 @@ mod tests {
                         },
                         CanvasNode {
                             id: 9,
+                            col_span: 4,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::CollapsingHeader {
                                 title: "Terminal".to_owned(),
                                 default_open: true,
                                 children: vec![
                                     CanvasNode {
                                         id: 10,
+                                        col_span: 4,
+                                        offset_x: 0.0,
+                                        offset_y: 0.0,
                                         widget: WidgetNode::TextInput {
                                             label: "Cmd:".to_owned(),
                                             state_var: "shell.command".to_owned(),
@@ -559,10 +592,16 @@ mod tests {
                                     },
                                     CanvasNode {
                                         id: 11,
+                                        col_span: 4,
+                                        offset_x: 0.0,
+                                        offset_y: 0.0,
                                         widget: WidgetNode::Horizontal {
                                             children: vec![
                                                 CanvasNode {
                                                     id: 12,
+                                                    col_span: 4,
+                                                    offset_x: 0.0,
+                                                    offset_y: 0.0,
                                                     widget: WidgetNode::Button {
                                                         label: "Run".to_owned(),
                                                         action_fn: "shell.run".to_owned(),
@@ -570,6 +609,9 @@ mod tests {
                                                 },
                                                 CanvasNode {
                                                     id: 13,
+                                                    col_span: 4,
+                                                    offset_x: 0.0,
+                                                    offset_y: 0.0,
                                                     widget: WidgetNode::Button {
                                                         label: "Clear".to_owned(),
                                                         action_fn: "shell.clear".to_owned(),
@@ -580,6 +622,9 @@ mod tests {
                                     },
                                     CanvasNode {
                                         id: 14,
+                                        col_span: 4,
+                                        offset_x: 0.0,
+                                        offset_y: 0.0,
                                         widget: WidgetNode::ScrollArea {
                                             id: "term_scroll".to_owned(),
                                             vertical: true,
@@ -587,6 +632,9 @@ mod tests {
                                             max_height: 180.0,
                                             children: vec![CanvasNode {
                                                 id: 15,
+                                                col_span: 4,
+                                                offset_x: 0.0,
+                                                offset_y: 0.0,
                                                 widget: WidgetNode::TextInput {
                                                     label: String::new(),
                                                     state_var: "shell.output".to_owned(),
@@ -602,11 +650,17 @@ mod tests {
                         },
                         CanvasNode {
                             id: 16,
+                            col_span: 4,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::CollapsingHeader {
                                 title: "Activity Log".to_owned(),
                                 default_open: false,
                                 children: vec![CanvasNode {
                                     id: 17,
+                                    col_span: 4,
+                                    offset_x: 0.0,
+                                    offset_y: 0.0,
                                     widget: WidgetNode::TextInput {
                                         label: String::new(),
                                         state_var: "log.output".to_owned(),
@@ -622,10 +676,16 @@ mod tests {
             },
             CanvasNode {
                 id: 18,
+                col_span: 4,
+                offset_x: 0.0,
+                offset_y: 0.0,
                 widget: WidgetNode::Horizontal {
                     children: vec![
                         CanvasNode {
                             id: 19,
+                            col_span: 4,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::TextInput {
                                 label: "Status:".to_owned(),
                                 state_var: "io.status".to_owned(),
@@ -636,6 +696,9 @@ mod tests {
                         },
                         CanvasNode {
                             id: 20,
+                            col_span: 4,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::TextInput {
                                 label: "Shell:".to_owned(),
                                 state_var: "shell.status".to_owned(),
@@ -649,6 +712,9 @@ mod tests {
             },
             CanvasNode {
                 id: 21,
+                col_span: 4,
+                offset_x: 0.0,
+                offset_y: 0.0,
                 widget: WidgetNode::ScrollArea {
                     id: "editor_scroll".to_owned(),
                     vertical: true,
@@ -656,6 +722,9 @@ mod tests {
                     max_height: 0.0,
                     children: vec![CanvasNode {
                         id: 22,
+                        col_span: 4,
+                        offset_x: 0.0,
+                        offset_y: 0.0,
                         widget: WidgetNode::TextInput {
                             label: String::new(),
                             state_var: "io.content".to_owned(),
@@ -718,7 +787,11 @@ mod tests {
         let nodes = vec![
             CanvasNode {
                 id: 1,
+                col_span: 4,
+                offset_x: 0.0,
+                offset_y: 0.0,
                 widget: WidgetNode::TopMenuBar {
+                    brand: "Code Editor".to_owned(),
                     menus: vec![
                         MenuSpec {
                             title: "Files".to_owned(),
@@ -764,10 +837,15 @@ mod tests {
                             ],
                         },
                     ],
+                    quick_actions: Vec::new(),
+                    right_actions: Vec::new(),
                 },
             },
             CanvasNode {
                 id: 2,
+                col_span: 4,
+                offset_x: 0.0,
+                offset_y: 0.0,
                 widget: WidgetNode::SidePanel {
                     id: "file_list_panel".to_owned(),
                     is_left: true,
@@ -775,16 +853,25 @@ mod tests {
                     children: vec![
                         CanvasNode {
                             id: 3,
+                            col_span: 4,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::Heading {
                                 text: "File & Item Manager".to_owned(),
                             },
                         },
                         CanvasNode {
                             id: 4,
+                            col_span: 4,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::Horizontal {
                                 children: vec![
                                     CanvasNode {
                                         id: 5,
+                                        col_span: 4,
+                                        offset_x: 0.0,
+                                        offset_y: 0.0,
                                         widget: WidgetNode::TextInput {
                                             label: String::new(),
                                             state_var: "list.new_item".to_owned(),
@@ -795,6 +882,9 @@ mod tests {
                                     },
                                     CanvasNode {
                                         id: 6,
+                                        col_span: 4,
+                                        offset_x: 0.0,
+                                        offset_y: 0.0,
                                         widget: WidgetNode::Button {
                                             label: "+ Add".to_owned(),
                                             action_fn: "list.add".to_owned(),
@@ -805,6 +895,9 @@ mod tests {
                         },
                         CanvasNode {
                             id: 7,
+                            col_span: 4,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::ListView {
                                 label: "Dynamic Items".to_owned(),
                                 items_var: "list.items".to_owned(),
@@ -815,10 +908,16 @@ mod tests {
                         },
                         CanvasNode {
                             id: 8,
+                            col_span: 4,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::Horizontal {
                                 children: vec![
                                     CanvasNode {
                                         id: 9,
+                                        col_span: 4,
+                                        offset_x: 0.0,
+                                        offset_y: 0.0,
                                         widget: WidgetNode::Button {
                                             label: "Sort".to_owned(),
                                             action_fn: "list.sort".to_owned(),
@@ -826,6 +925,9 @@ mod tests {
                                     },
                                     CanvasNode {
                                         id: 10,
+                                        col_span: 4,
+                                        offset_x: 0.0,
+                                        offset_y: 0.0,
                                         widget: WidgetNode::Button {
                                             label: "Remove".to_owned(),
                                             action_fn: "list.remove_selected".to_owned(),
@@ -833,6 +935,9 @@ mod tests {
                                     },
                                     CanvasNode {
                                         id: 11,
+                                        col_span: 4,
+                                        offset_x: 0.0,
+                                        offset_y: 0.0,
                                         widget: WidgetNode::Button {
                                             label: "Folder...".to_owned(),
                                             action_fn: "file.pick_folder".to_owned(),
@@ -843,6 +948,9 @@ mod tests {
                         },
                         CanvasNode {
                             id: 12,
+                            col_span: 4,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::TextInput {
                                 label: "Selected:".to_owned(),
                                 state_var: "list.selected".to_owned(),
@@ -856,16 +964,25 @@ mod tests {
             },
             CanvasNode {
                 id: 13,
+                col_span: 4,
+                offset_x: 0.0,
+                offset_y: 0.0,
                 widget: WidgetNode::Heading {
                     text: "Interactive 2D Canvas".to_owned(),
                 },
             },
             CanvasNode {
                 id: 14,
+                col_span: 4,
+                offset_x: 0.0,
+                offset_y: 0.0,
                 widget: WidgetNode::Horizontal {
                     children: vec![
                         CanvasNode {
                             id: 15,
+                            col_span: 4,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::Button {
                                 label: "Demo Scene".to_owned(),
                                 action_fn: "canvas.demo_scene".to_owned(),
@@ -873,6 +990,9 @@ mod tests {
                         },
                         CanvasNode {
                             id: 16,
+                            col_span: 4,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::Button {
                                 label: "+ Rect".to_owned(),
                                 action_fn: "canvas.add_rect".to_owned(),
@@ -880,6 +1000,9 @@ mod tests {
                         },
                         CanvasNode {
                             id: 17,
+                            col_span: 4,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::Button {
                                 label: "+ Circle".to_owned(),
                                 action_fn: "canvas.add_circle".to_owned(),
@@ -887,6 +1010,9 @@ mod tests {
                         },
                         CanvasNode {
                             id: 18,
+                            col_span: 4,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::Button {
                                 label: "Clear".to_owned(),
                                 action_fn: "canvas.clear".to_owned(),
@@ -897,6 +1023,9 @@ mod tests {
             },
             CanvasNode {
                 id: 19,
+                col_span: 4,
+                offset_x: 0.0,
+                offset_y: 0.0,
                 widget: WidgetNode::Canvas {
                     id: "main_canvas".to_owned(),
                     commands_var: "canvas.commands".to_owned(),
@@ -907,10 +1036,18 @@ mod tests {
             },
             CanvasNode {
                 id: 20,
-                widget: WidgetNode::Horizontal {
+                col_span: 12,
+                offset_x: 0.0,
+                offset_y: 0.0,
+                widget: WidgetNode::GridRow12 {
+                    gap: 8.0,
+                    show_guides: true,
                     children: vec![
                         CanvasNode {
                             id: 21,
+                            col_span: 6,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::TextInput {
                                 label: "List:".to_owned(),
                                 state_var: "list.status".to_owned(),
@@ -921,6 +1058,9 @@ mod tests {
                         },
                         CanvasNode {
                             id: 22,
+                            col_span: 6,
+                            offset_x: 0.0,
+                            offset_y: 0.0,
                             widget: WidgetNode::TextInput {
                                 label: "Canvas:".to_owned(),
                                 state_var: "canvas.status".to_owned(),

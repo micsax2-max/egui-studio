@@ -26,10 +26,7 @@ impl AstImporter {
     }
 
     fn make_node(&mut self, widget: WidgetNode) -> CanvasNode {
-        CanvasNode {
-            id: self.alloc_id(),
-            widget,
-        }
+        CanvasNode::new(self.alloc_id(), widget)
     }
 
     fn parse_closure_body(&mut self, closure: &ExprClosure) -> Vec<CanvasNode> {
@@ -114,7 +111,12 @@ impl<'ast> Visit<'ast> for AstImporter {
                             "TopBottomPanel::top" => {
                                 let menus = self.parse_menu_bar(closure);
                                 if !menus.is_empty() {
-                                    let n = self.make_node(WidgetNode::TopMenuBar { menus });
+                                    let n = self.make_node(WidgetNode::TopMenuBar {
+                                        brand: String::new(),
+                                        menus,
+                                        quick_actions: Vec::new(),
+                                        right_actions: Vec::new(),
+                                    });
                                     self.nodes.push(n);
                                     return;
                                 }
@@ -665,9 +667,10 @@ mod tests {
     #[test]
     fn round_trip_codegen_to_ast() {
         let sample = vec![
-            CanvasNode {
-                id: 1,
-                widget: WidgetNode::TopMenuBar {
+            CanvasNode::new(
+                1,
+                WidgetNode::TopMenuBar {
+                    brand: "Demo App".to_owned(),
                     menus: vec![MenuSpec {
                         title: "File".to_owned(),
                         items: vec![MenuItemSpec {
@@ -675,47 +678,49 @@ mod tests {
                             action_fn: "on_save".to_owned(),
                         }],
                     }],
+                    quick_actions: Vec::new(),
+                    right_actions: Vec::new(),
                 },
-            },
-            CanvasNode {
-                id: 2,
-                widget: WidgetNode::SidePanel {
+            ),
+            CanvasNode::new(
+                2,
+                WidgetNode::SidePanel {
                     id: "nav".to_owned(),
                     is_left: true,
                     default_width: 220.0,
-                    children: vec![CanvasNode {
-                        id: 3,
-                        widget: WidgetNode::Heading {
+                    children: vec![CanvasNode::new(
+                        3,
+                        WidgetNode::Heading {
                             text: "Nav".to_owned(),
                         },
-                    }],
+                    )],
                 },
-            },
-            CanvasNode {
-                id: 4,
-                widget: WidgetNode::Window {
+            ),
+            CanvasNode::new(
+                4,
+                WidgetNode::Window {
                     title: "Settings".to_owned(),
                     open_var: "show_settings".to_owned(),
                     children: vec![
-                        CanvasNode {
-                            id: 5,
-                            widget: WidgetNode::Switch {
+                        CanvasNode::new(
+                            5,
+                            WidgetNode::Switch {
                                 label: "Dark".to_owned(),
                                 state_var: "dark_mode".to_owned(),
                             },
-                        },
-                        CanvasNode {
-                            id: 6,
-                            widget: WidgetNode::Slider {
+                        ),
+                        CanvasNode::new(
+                            6,
+                            WidgetNode::Slider {
                                 label: "Scale".to_owned(),
                                 state_var: "scale".to_owned(),
                                 min: 0.5,
                                 max: 2.0,
                             },
-                        },
+                        ),
                     ],
                 },
-            },
+            ),
         ];
 
         let generated = generate_rust_code(&sample, &[]);

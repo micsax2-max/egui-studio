@@ -1,0 +1,16 @@
+{
+  "bools": {
+    "show_window_11": false,
+    "show_settings": true,
+    "dark_mode": true
+  },
+  "floats": {
+    "ui_scale": 0.5
+  },
+  "strings": {
+    "username": ""
+  },
+  "usizes": {
+    "quality_preset": 2
+  }
+}

@@ -31,7 +31,16 @@ enum TreeAction {
     Delete(usize),
     MoveUp(usize),
     MoveDown(usize),
+    Duplicate(usize),
     SaveAsPrefab(usize),
+    DropOnto { dragged_id: usize, target_id: usize, into_container: bool, after: bool },
+}
+
+enum PlacementAction {
+    MoveToRoot(usize),
+    MoveToSidePanel { node_id: usize, is_left: bool },
+    PopOutWindow(usize),
+    Duplicate(usize),
 }
 
 struct PrefabModalState {
@@ -68,6 +77,14 @@ pub struct VisualBuilderApp {
     extra_deps: Vec<CargoDependency>,
     prefab_modal: Option<PrefabModalState>,
 
+    // SpaceIDE-style visual canvas selection, pixel offset & snap-to-grid state
+    canvas_edit_mode: bool,
+    show_canvas_grid: bool,
+    snap_to_grid: bool,
+    snap_step: f32,
+    drag_node_id: Option<usize>,
+    canvas_rects: Vec<(usize, egui::Rect, bool)>,
+
     // Code Preview / Export / Scaffold / Runner
     show_export_window: bool,
     exported_code: String,
@@ -94,17 +111,24 @@ impl Default for VisualBuilderApp {
                 "clipboard".to_owned(),
                 "open_external".to_owned(),
                 "timer_ticker".to_owned(),
+                "list_manager".to_owned(),
             ],
             live_modules: Vec::new(),
             external_modules: load_external_modules(),
             show_module_manager: false,
-            preview_log: "Click widgets in the live preview to test them.".to_owned(),
+            preview_log: "Starter applet ready — use ✋ Arrange to drag/edit, or ▶ Test to run live!".to_owned(),
             left_tab: LeftTab::Palette,
             prefabs: load_all_prefabs(),
             assets: Vec::new(),
             preview_textures: HashMap::new(),
             extra_deps: Vec::new(),
             prefab_modal: None,
+            canvas_edit_mode: true,
+            show_canvas_grid: true,
+            snap_to_grid: true,
+            snap_step: 8.0,
+            drag_node_id: None,
+            canvas_rects: Vec::new(),
             show_export_window: false,
             exported_code: String::new(),
             last_export_dir: None,
@@ -114,119 +138,331 @@ impl Default for VisualBuilderApp {
             pending_ai_error: None,
         };
 
-        // Starter layout demonstrating a menu bar, window, inputs, slider, combo, and button row
+        // Fully populated starter applet ("Quick Desk") joining the Top Nav Bar,
+        // Left Task Sidebar, and 12-Column Responsive Workspace Grid.
         let menu_id = app.alloc_id();
-        app.nodes.push(CanvasNode {
-            id: menu_id,
-            widget: WidgetNode::TopMenuBar {
-                menus: vec![MenuSpec {
-                    title: "File".to_owned(),
-                    items: vec![
-                        MenuItemSpec {
-                            label: "New Project".to_owned(),
-                            action_fn: "on_new_project".to_owned(),
-                        },
-                        MenuItemSpec {
-                            label: "Save".to_owned(),
-                            action_fn: "on_save".to_owned(),
-                        },
-                    ],
+        app.nodes.push(CanvasNode::new(
+            menu_id,
+            WidgetNode::TopMenuBar {
+                brand: "Quick Desk".to_owned(),
+                menus: vec![
+                    MenuSpec {
+                        title: "File".to_owned(),
+                        items: vec![
+                            MenuItemSpec {
+                                label: "Pick File...".to_owned(),
+                                action_fn: "file.pick_file".to_owned(),
+                            },
+                            MenuItemSpec {
+                                label: "Read File".to_owned(),
+                                action_fn: "io.read".to_owned(),
+                            },
+                            MenuItemSpec {
+                                label: "Save File".to_owned(),
+                                action_fn: "io.write".to_owned(),
+                            },
+                            MenuItemSpec {
+                                label: "Save Config".to_owned(),
+                                action_fn: "config.save".to_owned(),
+                            },
+                        ],
+                    },
+                    MenuSpec {
+                        title: "Edit".to_owned(),
+                        items: vec![
+                            MenuItemSpec {
+                                label: "Copy".to_owned(),
+                                action_fn: "clip.copy".to_owned(),
+                            },
+                            MenuItemSpec {
+                                label: "Paste".to_owned(),
+                                action_fn: "clip.paste".to_owned(),
+                            },
+                        ],
+                    },
+                    MenuSpec {
+                        title: "Timer".to_owned(),
+                        items: vec![
+                            MenuItemSpec {
+                                label: "Start".to_owned(),
+                                action_fn: "timer.start".to_owned(),
+                            },
+                            MenuItemSpec {
+                                label: "Stop".to_owned(),
+                                action_fn: "timer.stop".to_owned(),
+                            },
+                            MenuItemSpec {
+                                label: "Reset".to_owned(),
+                                action_fn: "timer.reset".to_owned(),
+                            },
+                        ],
+                    },
+                ],
+                quick_actions: vec![
+                    MenuItemSpec {
+                        label: "📂 Open".to_owned(),
+                        action_fn: "file.pick_file".to_owned(),
+                    },
+                    MenuItemSpec {
+                        label: "💾 Save".to_owned(),
+                        action_fn: "io.write".to_owned(),
+                    },
+                    MenuItemSpec {
+                        label: "⏱ Start".to_owned(),
+                        action_fn: "timer.start".to_owned(),
+                    },
+                ],
+                right_actions: vec![MenuItemSpec {
+                    label: "↺ Reset Timer".to_owned(),
+                    action_fn: "timer.reset".to_owned(),
                 }],
             },
-        });
+        ));
 
-        let heading_id = app.alloc_id();
-        let switch_id = app.alloc_id();
-        let input_id = app.alloc_id();
-        let slider_id = app.alloc_id();
-        let combo_id = app.alloc_id();
-        let apply_btn_id = app.alloc_id();
-        let reset_btn_id = app.alloc_id();
-        let row_id = app.alloc_id();
-        let win_id = app.alloc_id();
+        // Left 3-Col Column: Interactive Task List (lives inside the full-width 12-Col Grid!)
+        let side_heading_id = app.alloc_id();
+        let new_task_input_id = app.alloc_id();
+        let add_task_btn_id = app.alloc_id();
+        let add_task_row_id = app.alloc_id();
+        let list_view_id = app.alloc_id();
+        let sort_btn_id = app.alloc_id();
+        let done_btn_id = app.alloc_id();
+        let list_actions_row_id = app.alloc_id();
+        let tasks_col_id = app.alloc_id();
 
-        app.nodes.push(CanvasNode {
-            id: win_id,
-            widget: WidgetNode::Window {
-                title: "Settings".to_owned(),
-                open_var: "show_settings".to_owned(),
+        let mut tasks_col = CanvasNode::new(
+            tasks_col_id,
+            WidgetNode::Vertical {
                 children: vec![
-                    CanvasNode {
-                        id: heading_id,
-                        widget: WidgetNode::Heading {
-                            text: "Preferences".to_owned(),
+                    CanvasNode::new(
+                        side_heading_id,
+                        WidgetNode::Heading {
+                            text: "My Tasks".to_owned(),
                         },
-                    },
-                    CanvasNode {
-                        id: switch_id,
-                        widget: WidgetNode::Switch {
-                            label: "Enable Dark Mode".to_owned(),
-                            state_var: "dark_mode".to_owned(),
+                    ),
+                    CanvasNode::new(
+                        add_task_row_id,
+                        WidgetNode::Horizontal {
+                            children: vec![
+                                CanvasNode::new(
+                                    new_task_input_id,
+                                    WidgetNode::TextInput {
+                                        label: String::new(),
+                                        state_var: "list.new_item".to_owned(),
+                                        hint: "New task...".to_owned(),
+                                        multiline: false,
+                                        code_editor: false,
+                                    },
+                                ),
+                                CanvasNode::new(
+                                    add_task_btn_id,
+                                    WidgetNode::Button {
+                                        label: "+".to_owned(),
+                                        action_fn: "list.add".to_owned(),
+                                    },
+                                ),
+                            ],
                         },
-                    },
-                    CanvasNode {
-                        id: input_id,
-                        widget: WidgetNode::TextInput {
-                            label: "Username".to_owned(),
-                            state_var: "username".to_owned(),
-                            hint: "Enter name...".to_owned(),
+                    ),
+                    CanvasNode::new(
+                        list_view_id,
+                        WidgetNode::ListView {
+                            label: String::new(),
+                            items_var: "list.items".to_owned(),
+                            selected_var: "list.selected".to_owned(),
+                            on_select_event: "list.item_clicked".to_owned(),
+                            max_height: 240.0,
+                        },
+                    ),
+                    CanvasNode::new(
+                        list_actions_row_id,
+                        WidgetNode::Horizontal {
+                            children: vec![
+                                CanvasNode::new(
+                                    sort_btn_id,
+                                    WidgetNode::Button {
+                                        label: "Sort A-Z".to_owned(),
+                                        action_fn: "list.sort".to_owned(),
+                                    },
+                                ),
+                                CanvasNode::new(
+                                    done_btn_id,
+                                    WidgetNode::Button {
+                                        label: "✓ Done".to_owned(),
+                                        action_fn: "list.remove_selected".to_owned(),
+                                    },
+                                ),
+                            ],
+                        },
+                    ),
+                ],
+            },
+        );
+        tasks_col.col_span = 3;
+
+        // Main 12-Column Responsive Workspace Grid (3 cols Tasks + 6 cols Notes + 3 cols Timer = 12 cols)
+        let hero_heading_id = app.alloc_id();
+        let path_input_id = app.alloc_id();
+        let notes_editor_id = app.alloc_id();
+        let notes_col_id = app.alloc_id();
+
+        let timer_heading_id = app.alloc_id();
+        let timer_display_id = app.alloc_id();
+        let timer_switch_id = app.alloc_id();
+        let timer_slider_id = app.alloc_id();
+        let timer_start_btn_id = app.alloc_id();
+        let timer_stop_btn_id = app.alloc_id();
+        let timer_btns_row_id = app.alloc_id();
+        let timer_col_id = app.alloc_id();
+
+        let grid12_id = app.alloc_id();
+
+        let mut hero_node = CanvasNode::new(
+            hero_heading_id,
+            WidgetNode::Heading {
+                text: "Quick Desk — Visual App Starter".to_owned(),
+            },
+        );
+        hero_node.col_span = 12;
+
+        let mut notes_col = CanvasNode::new(
+            notes_col_id,
+            WidgetNode::Vertical {
+                children: vec![
+                    CanvasNode::new(
+                        path_input_id,
+                        WidgetNode::TextInput {
+                            label: "File:".to_owned(),
+                            state_var: "io.path".to_owned(),
+                            hint: "Click Open or enter a file path...".to_owned(),
                             multiline: false,
                             code_editor: false,
                         },
-                    },
-                    CanvasNode {
-                        id: slider_id,
-                        widget: WidgetNode::Slider {
-                            label: "UI Scale".to_owned(),
-                            state_var: "ui_scale".to_owned(),
-                            min: 0.5,
-                            max: 2.0,
+                    ),
+                    CanvasNode::new(
+                        notes_editor_id,
+                        WidgetNode::TextInput {
+                            label: "Notes / Code:".to_owned(),
+                            state_var: "io.content".to_owned(),
+                            hint: "Start typing notes or open a file...".to_owned(),
+                            multiline: true,
+                            code_editor: true,
                         },
-                    },
-                    CanvasNode {
-                        id: combo_id,
-                        widget: WidgetNode::ComboBox {
-                            label: "Quality".to_owned(),
-                            state_var: "quality_preset".to_owned(),
-                            options: vec![
-                                "Low".to_owned(),
-                                "Medium".to_owned(),
-                                "High".to_owned(),
-                                "Ultra".to_owned(),
-                            ],
-                        },
-                    },
-                    CanvasNode {
-                        id: row_id,
-                        widget: WidgetNode::Horizontal {
-                            children: vec![
-                                CanvasNode {
-                                    id: apply_btn_id,
-                                    widget: WidgetNode::Button {
-                                        label: "Apply".to_owned(),
-                                        action_fn: "on_apply_settings".to_owned(),
-                                    },
-                                },
-                                CanvasNode {
-                                    id: reset_btn_id,
-                                    widget: WidgetNode::Button {
-                                        label: "Reset".to_owned(),
-                                        action_fn: "on_reset_settings".to_owned(),
-                                    },
-                                },
-                            ],
-                        },
-                    },
+                    ),
                 ],
             },
-        });
+        );
+        notes_col.col_span = 6;
 
-        app.preview_bus.bools.insert("show_settings".to_owned(), true);
-        app.preview_bus.bools.insert("dark_mode".to_owned(), true);
-        app.preview_bus.floats.insert("ui_scale".to_owned(), 1.0);
-        app.preview_bus.usizes.insert("quality_preset".to_owned(), 2);
+        let mut timer_col = CanvasNode::new(
+            timer_col_id,
+            WidgetNode::Vertical {
+                children: vec![
+                    CanvasNode::new(
+                        timer_heading_id,
+                        WidgetNode::Heading {
+                            text: "Focus Timer".to_owned(),
+                        },
+                    ),
+                    CanvasNode::new(
+                        timer_display_id,
+                        WidgetNode::TextInput {
+                            label: "Elapsed:".to_owned(),
+                            state_var: "timer.display".to_owned(),
+                            hint: "0.0 s".to_owned(),
+                            multiline: false,
+                            code_editor: true,
+                        },
+                    ),
+                    CanvasNode::new(
+                        timer_switch_id,
+                        WidgetNode::Switch {
+                            label: "Active".to_owned(),
+                            state_var: "timer.running".to_owned(),
+                        },
+                    ),
+                    CanvasNode::new(
+                        timer_slider_id,
+                        WidgetNode::Slider {
+                            label: "Tick (s)".to_owned(),
+                            state_var: "timer.interval".to_owned(),
+                            min: 1.0,
+                            max: 60.0,
+                        },
+                    ),
+                    CanvasNode::new(
+                        timer_btns_row_id,
+                        WidgetNode::Horizontal {
+                            children: vec![
+                                CanvasNode::new(
+                                    timer_start_btn_id,
+                                    WidgetNode::Button {
+                                        label: "▶ Start".to_owned(),
+                                        action_fn: "timer.start".to_owned(),
+                                    },
+                                ),
+                                CanvasNode::new(
+                                    timer_stop_btn_id,
+                                    WidgetNode::Button {
+                                        label: "⏸ Stop".to_owned(),
+                                        action_fn: "timer.stop".to_owned(),
+                                    },
+                                ),
+                            ],
+                        },
+                    ),
+                ],
+            },
+        );
+        timer_col.col_span = 3;
+
+        app.nodes.push(CanvasNode::new(
+            grid12_id,
+            WidgetNode::GridRow12 {
+                gap: 10.0,
+                show_guides: true,
+                children: vec![hero_node, tasks_col, notes_col, timer_col],
+            },
+        ));
+
+        // Closing Footer / Status Bar anchored to the bottom of the program
+        let footer_id = app.alloc_id();
+        app.nodes.push(CanvasNode::new(
+            footer_id,
+            WidgetNode::BottomBar {
+                left_text: "Quick Desk".to_owned(),
+                status_var: "io.status".to_owned(),
+                right_text: "UTF-8  |  12-Col Layout  |  egui Studio".to_owned(),
+                actions: vec![MenuItemSpec {
+                    label: "💾 Save Config".to_owned(),
+                    action_fn: "config.save".to_owned(),
+                }],
+            },
+        ));
+
+        // Seed live preview DataBus so the starter applet looks & feels alive immediately
+        app.preview_bus.strings.insert(
+            "list.items".to_owned(),
+            "Click any widget to inspect it\nDrag widgets to reorder or dock\nSwitch to ▶ Test to run live\nClick 🚀 Export Project to build"
+                .to_owned(),
+        );
+        app.preview_bus.strings.insert(
+            "io.content".to_owned(),
+            "// Welcome to egui Studio!\n// 1. In ✋ Arrange mode, click or drag widgets and tweak 12-Col Spans.\n// 2. Switch to ▶ Test to add tasks, run the timer, or open/save real files.\n// 3. Click 🚀 Export Project... in the top bar to generate a standalone Rust app!"
+                .to_owned(),
+        );
+        app.preview_bus
+            .strings
+            .insert("timer.display".to_owned(), "0.0 s".to_owned());
+        app.preview_bus
+            .strings
+            .insert("io.status".to_owned(), "Ready".to_owned());
+        app.preview_bus
+            .strings
+            .insert("list.status".to_owned(), "4 starter tasks".to_owned());
+        app.preview_bus.floats.insert("timer.interval".to_owned(), 5.0);
         app.rebuild_live_modules();
-        app.selected_id = Some(win_id);
+        app.selected_id = Some(grid12_id);
         app
     }
 }
@@ -295,7 +531,7 @@ impl VisualBuilderApp {
     fn add_widget(&mut self, widget: WidgetNode) {
         self.push_undo();
         let id = self.alloc_id();
-        let new_node = CanvasNode { id, widget };
+        let new_node = CanvasNode::new(id, widget);
 
         if !new_node.widget.is_root_only() {
             if let Some(sel_id) = self.selected_id {
@@ -422,6 +658,186 @@ impl VisualBuilderApp {
         false
     }
 
+    fn extract_node(nodes: &mut Vec<CanvasNode>, id: usize) -> Option<CanvasNode> {
+        if let Some(pos) = nodes.iter().position(|n| n.id == id) {
+            return Some(nodes.remove(pos));
+        }
+        for node in nodes.iter_mut() {
+            if let Some(children) = node.widget.children_mut() {
+                if let Some(found) = Self::extract_node(children, id) {
+                    return Some(found);
+                }
+            }
+        }
+        None
+    }
+
+    fn is_descendant(nodes: &[CanvasNode], ancestor_id: usize, target_id: usize) -> bool {
+        fn contains_id(node: &CanvasNode, id: usize) -> bool {
+            if node.id == id {
+                return true;
+            }
+            if let Some(children) = node.widget.children() {
+                return children.iter().any(|c| contains_id(c, id));
+            }
+            false
+        }
+        for node in nodes {
+            if node.id == ancestor_id {
+                return contains_id(node, target_id);
+            }
+            if let Some(children) = node.widget.children() {
+                if Self::is_descendant(children, ancestor_id, target_id) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    fn insert_relative_to(
+        nodes: &mut Vec<CanvasNode>,
+        target_id: usize,
+        to_insert: CanvasNode,
+        into_container: bool,
+        after: bool,
+    ) -> Result<(), CanvasNode> {
+        if let Some(pos) = nodes.iter().position(|n| n.id == target_id) {
+            if into_container && !to_insert.widget.is_root_only() {
+                if let Some(children) = nodes[pos].widget.children_mut() {
+                    children.push(to_insert);
+                    return Ok(());
+                }
+            }
+            let idx = if after { pos + 1 } else { pos };
+            nodes.insert(idx.min(nodes.len()), to_insert);
+            return Ok(());
+        }
+        let mut pending = to_insert;
+        for node in nodes.iter_mut() {
+            if let Some(children) = node.widget.children_mut() {
+                match Self::insert_relative_to(children, target_id, pending, into_container, after) {
+                    Ok(()) => return Ok(()),
+                    Err(returned) => pending = returned,
+                }
+            }
+        }
+        Err(pending)
+    }
+
+    fn relocate_node(&mut self, dragged_id: usize, target_id: usize, into_container: bool, after: bool) {
+        if dragged_id == target_id || Self::is_descendant(&self.nodes, dragged_id, target_id) {
+            return;
+        }
+        self.push_undo();
+        if let Some(extracted) = Self::extract_node(&mut self.nodes, dragged_id) {
+            let root_only = extracted.widget.is_root_only();
+            if root_only {
+                // Root-only panels/windows only reorder at root level
+                if let Some(pos) = self.nodes.iter().position(|n| n.id == target_id) {
+                    let idx = if after { pos + 1 } else { pos };
+                    self.nodes.insert(idx.min(self.nodes.len()), extracted);
+                } else {
+                    self.nodes.push(extracted);
+                }
+            } else if let Err(fallback) =
+                Self::insert_relative_to(&mut self.nodes, target_id, extracted, into_container, after)
+            {
+                self.nodes.push(fallback);
+            }
+            self.selected_id = Some(dragged_id);
+            self.preview_log = if into_container {
+                "Moved widget into container.".to_owned()
+            } else {
+                "Reordered widget on canvas.".to_owned()
+            };
+        }
+    }
+
+    fn duplicate_node(&mut self, id: usize) {
+        if let Some(mut cloned) = Self::find_node_clone(&self.nodes, id) {
+            self.push_undo();
+            reassign_ids(&mut cloned, &mut self.next_id);
+            let new_id = cloned.id;
+            if let Err(fallback) = Self::insert_relative_to(&mut self.nodes, id, cloned, false, true) {
+                self.nodes.push(fallback);
+            }
+            self.selected_id = Some(new_id);
+            self.preview_log = "Duplicated widget.".to_owned();
+        }
+    }
+
+    fn apply_placement_action(&mut self, action: PlacementAction) {
+        match action {
+            PlacementAction::Duplicate(id) => self.duplicate_node(id),
+            PlacementAction::MoveToRoot(id) => {
+                self.push_undo();
+                if let Some(node) = Self::extract_node(&mut self.nodes, id) {
+                    self.nodes.push(node);
+                    self.selected_id = Some(id);
+                    self.preview_log = "Moved widget to main canvas root.".to_owned();
+                }
+            }
+            PlacementAction::MoveToSidePanel { node_id, is_left } => {
+                self.push_undo();
+                if let Some(node) = Self::extract_node(&mut self.nodes, node_id) {
+                    if node.widget.is_root_only() {
+                        self.nodes.push(node);
+                        return;
+                    }
+                    // Find an existing SidePanel on that side, or create one automatically
+                    let existing = self.nodes.iter_mut().find(|n| {
+                        matches!(n.widget, WidgetNode::SidePanel { is_left: side, .. } if side == is_left)
+                    });
+                    if let Some(panel) = existing {
+                        if let Some(children) = panel.widget.children_mut() {
+                            children.push(node);
+                        }
+                    } else {
+                        let pid = self.alloc_id();
+                        let side_name = if is_left { "left" } else { "right" };
+                        self.nodes.push(CanvasNode::new(
+                            pid,
+                            WidgetNode::SidePanel {
+                                id: format!("{}_panel_{}", side_name, pid),
+                                is_left,
+                                default_width: 240.0,
+                                children: vec![node],
+                            },
+                        ));
+                    }
+                    self.selected_id = Some(node_id);
+                    self.preview_log = format!(
+                        "Docked widget into {} SidePanel.",
+                        if is_left { "Left" } else { "Right" }
+                    );
+                }
+            }
+            PlacementAction::PopOutWindow(node_id) => {
+                self.push_undo();
+                if let Some(node) = Self::extract_node(&mut self.nodes, node_id) {
+                    if node.widget.is_root_only() {
+                        self.nodes.push(node);
+                        return;
+                    }
+                    let wid = self.alloc_id();
+                    let open_var = format!("show_window_{}", wid);
+                    self.preview_bus.bools.insert(open_var.clone(), true);
+                    self.nodes.push(CanvasNode::new(
+                        wid,
+                        WidgetNode::Window {
+                            title: format!("Panel {}", wid),
+                            open_var,
+                            children: vec![node],
+                        },
+                    ));
+                    self.selected_id = Some(wid);
+                    self.preview_log = "Popped widget out into floating Window.".to_owned();
+                }
+            }
+        }
+    }
+
     fn init_preview_defaults(&mut self, nodes: &[CanvasNode]) {
         for node in nodes {
             match &node.widget {
@@ -439,6 +855,7 @@ impl VisualBuilderApp {
                 | WidgetNode::Vertical { children }
                 | WidgetNode::ScrollArea { children, .. }
                 | WidgetNode::Grid { children, .. }
+                | WidgetNode::GridRow12 { children, .. }
                 | WidgetNode::CollapsingHeader { children, .. } => {
                     self.init_preview_defaults(children);
                 }
@@ -718,19 +1135,120 @@ impl VisualBuilderApp {
         assets: &[AssetEntry],
         textures: &mut HashMap<String, egui::TextureHandle>,
         log: &mut String,
+        selected_id: Option<usize>,
+        edit_mode: bool,
+        rects: &mut Vec<(usize, egui::Rect, bool)>,
+    ) {
+        let is_container = node.widget.children().is_some();
+        if node.offset_y > 0.01 {
+            ui.add_space(node.offset_y);
+        }
+        let inner = ui.scope(|ui| {
+            if node.offset_x > 0.01 {
+                ui.horizontal(|ui| {
+                    ui.add_space(node.offset_x);
+                    ui.vertical(|ui| {
+                        Self::render_preview_widget_inner(
+                            node,
+                            ui,
+                            bus,
+                            assets,
+                            textures,
+                            log,
+                            selected_id,
+                            edit_mode,
+                            rects,
+                        );
+                    });
+                });
+            } else {
+                Self::render_preview_widget_inner(
+                    node,
+                    ui,
+                    bus,
+                    assets,
+                    textures,
+                    log,
+                    selected_id,
+                    edit_mode,
+                    rects,
+                );
+            }
+        });
+
+        let rect = inner.response.rect;
+        rects.push((node.id, rect, is_container));
+        if edit_mode && selected_id == Some(node.id) {
+            ui.painter().rect_stroke(
+                rect.expand(2.0),
+                4.0,
+                egui::Stroke::new(2.0_f32, egui::Color32::from_rgb(88, 166, 255)),
+            );
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn render_preview_widget_inner(
+        node: &CanvasNode,
+        ui: &mut egui::Ui,
+        bus: &mut DataBus,
+        assets: &[AssetEntry],
+        textures: &mut HashMap<String, egui::TextureHandle>,
+        log: &mut String,
+        selected_id: Option<usize>,
+        edit_mode: bool,
+        rects: &mut Vec<(usize, egui::Rect, bool)>,
     ) {
         match &node.widget {
             WidgetNode::Horizontal { children } => {
-                ui.horizontal(|ui| {
-                    for child in children {
-                        Self::render_preview_node(child, ui, bus, assets, textures, log);
-                    }
-                });
+                if ui.available_width() < 260.0 {
+                    ui.horizontal_wrapped(|ui| {
+                        for child in children {
+                            Self::render_preview_node(
+                                child,
+                                ui,
+                                bus,
+                                assets,
+                                textures,
+                                log,
+                                selected_id,
+                                edit_mode,
+                                rects,
+                            );
+                        }
+                    });
+                } else {
+                    ui.horizontal(|ui| {
+                        for child in children {
+                            Self::render_preview_node(
+                                child,
+                                ui,
+                                bus,
+                                assets,
+                                textures,
+                                log,
+                                selected_id,
+                                edit_mode,
+                                rects,
+                            );
+                        }
+                    });
+                }
             }
             WidgetNode::Vertical { children } => {
                 ui.vertical(|ui| {
                     for child in children {
-                        Self::render_preview_node(child, ui, bus, assets, textures, log);
+                        Self::render_preview_node(
+                            child,
+                            ui,
+                            bus,
+                            assets,
+                            textures,
+                            log,
+                            selected_id,
+                            edit_mode,
+                            rects,
+                        );
                     }
                 });
             }
@@ -748,7 +1266,17 @@ impl VisualBuilderApp {
                 }
                 scroll.show(ui, |ui| {
                     for child in children {
-                        Self::render_preview_node(child, ui, bus, assets, textures, log);
+                        Self::render_preview_node(
+                            child,
+                            ui,
+                            bus,
+                            assets,
+                            textures,
+                            log,
+                            selected_id,
+                            edit_mode,
+                            rects,
+                        );
                     }
                 });
             }
@@ -764,7 +1292,17 @@ impl VisualBuilderApp {
                     .striped(*striped)
                     .show(ui, |ui| {
                         for (idx, child) in children.iter().enumerate() {
-                            Self::render_preview_node(child, ui, bus, assets, textures, log);
+                            Self::render_preview_node(
+                                child,
+                                ui,
+                                bus,
+                                assets,
+                                textures,
+                                log,
+                                selected_id,
+                                edit_mode,
+                                rects,
+                            );
                             if (idx + 1) % cols == 0 {
                                 ui.end_row();
                             }
@@ -773,6 +1311,91 @@ impl VisualBuilderApp {
                             ui.end_row();
                         }
                     });
+            }
+            WidgetNode::GridRow12 { gap, children, .. } => {
+                let avail_rect = ui.available_rect_before_wrap();
+                let avail_w = avail_rect.width().max(120.0);
+                let col_w = ((avail_w - *gap * 11.0) / 12.0).max(8.0);
+
+                // Pack children into wrapped 12-column rows
+                let mut rows: Vec<Vec<&CanvasNode>> = Vec::new();
+                let mut cur_row: Vec<&CanvasNode> = Vec::new();
+                let mut used: u8 = 0;
+                for child in children {
+                    let span = child.col_span.clamp(1, 12);
+                    if used > 0 && used + span > 12 {
+                        rows.push(cur_row);
+                        cur_row = Vec::new();
+                        used = 0;
+                    }
+                    cur_row.push(child);
+                    used += span;
+                }
+                if !cur_row.is_empty() {
+                    rows.push(cur_row);
+                }
+
+                ui.vertical(|ui| {
+                    ui.set_max_width(avail_w);
+                    if rows.is_empty() {
+                        egui::Frame::group(ui.style()).show(ui, |ui| {
+                            ui.set_min_width((avail_w - 8.0).max(60.0));
+                            ui.label(
+                                egui::RichText::new(
+                                    "12-Column Grid — keep selected and add widgets (set Col Span 1–12 in Inspector)",
+                                )
+                                .small()
+                                .italics(),
+                            );
+                        });
+                    } else {
+                        for row in rows {
+                            ui.horizontal_top(|ui| {
+                                ui.set_max_width(avail_w);
+                                ui.spacing_mut().item_spacing.x = *gap;
+                                for child in row {
+                                    let span = child.col_span.clamp(1, 12) as f32;
+                                    let cell_w = (col_w * span + *gap * (span - 1.0)).max(24.0);
+                                    let cell_min = ui.cursor().min;
+                                    ui.allocate_ui_with_layout(
+                                        egui::vec2(cell_w, 0.0),
+                                        egui::Layout::top_down(egui::Align::LEFT),
+                                        |ui| {
+                                            ui.set_width(cell_w);
+                                            ui.set_max_width(cell_w);
+                                            // Hard right boundary clip so nothing ever overshoots under the Inspector
+                                            let cell_clip = egui::Rect::from_min_max(
+                                                cell_min,
+                                                egui::pos2(
+                                                    (cell_min.x + cell_w).min(avail_rect.right()),
+                                                    avail_rect.bottom(),
+                                                ),
+                                            );
+                                            ui.set_clip_rect(ui.clip_rect().intersect(cell_clip));
+                                            ui.style_mut().spacing.text_edit_width =
+                                                (cell_w - 72.0).clamp(36.0, 200.0);
+                                            ui.style_mut().spacing.slider_width =
+                                                (cell_w - 92.0).clamp(36.0, 150.0);
+                                            ui.style_mut().spacing.interact_size.x = 24.0;
+                                            Self::render_preview_node(
+                                                child,
+                                                ui,
+                                                bus,
+                                                assets,
+                                                textures,
+                                                log,
+                                                selected_id,
+                                                edit_mode,
+                                                rects,
+                                            );
+                                        },
+                                    );
+                                }
+                            });
+                            ui.add_space(*gap);
+                        }
+                    }
+                });
             }
             WidgetNode::CollapsingHeader {
                 title,
@@ -784,7 +1407,17 @@ impl VisualBuilderApp {
                     .default_open(*default_open)
                     .show(ui, |ui| {
                         for child in children {
-                            Self::render_preview_node(child, ui, bus, assets, textures, log);
+                            Self::render_preview_node(
+                                child,
+                                ui,
+                                bus,
+                                assets,
+                                textures,
+                                log,
+                                selected_id,
+                                edit_mode,
+                                rects,
+                            );
                         }
                     });
             }
@@ -812,10 +1445,12 @@ impl VisualBuilderApp {
             } => {
                 let mut draw_edit = |ui: &mut egui::Ui| {
                     let val = bus.strings.entry(state_var.clone()).or_default();
+                    let avail = ui.available_width();
                     let mut edit = if *multiline {
-                        egui::TextEdit::multiline(val).desired_width(f32::INFINITY)
+                        egui::TextEdit::multiline(val).desired_width((avail - 4.0).max(50.0))
                     } else {
                         egui::TextEdit::singleline(val)
+                            .desired_width((avail - 36.0).clamp(36.0, 190.0))
                     };
                     if *code_editor {
                         edit = edit.code_editor();
@@ -1101,6 +1736,7 @@ impl VisualBuilderApp {
                 }
             }
             WidgetNode::TopMenuBar { .. }
+            | WidgetNode::BottomBar { .. }
             | WidgetNode::SidePanel { .. }
             | WidgetNode::Window { .. } => {}
         }
@@ -1117,12 +1753,50 @@ impl VisualBuilderApp {
         action: &mut Option<TreeAction>,
     ) {
         let is_selected = self.selected_id == Some(node.id);
+        let is_container = node.widget.children().is_some();
         ui.horizontal(|ui| {
-            let resp = ui.selectable_label(is_selected, node.display_name());
+            let resp = ui
+                .selectable_label(is_selected, node.display_name())
+                .interact(egui::Sense::click_and_drag());
             if resp.clicked() {
                 self.selected_id = Some(node.id);
             }
+            if resp.drag_started() {
+                self.drag_node_id = Some(node.id);
+                self.selected_id = Some(node.id);
+            }
+            if let Some(dragged_id) = self.drag_node_id {
+                if dragged_id != node.id && resp.hovered() {
+                    let rect = resp.rect;
+                    let painter = ui.painter();
+                    if is_container {
+                        painter.rect_stroke(
+                            rect.expand(1.0),
+                            3.0,
+                            egui::Stroke::new(2.0_f32, egui::Color32::from_rgb(88, 166, 255)),
+                        );
+                    } else {
+                        let y = rect.bottom();
+                        painter.line_segment(
+                            [egui::pos2(rect.left(), y), egui::pos2(rect.right(), y)],
+                            egui::Stroke::new(2.5_f32, egui::Color32::from_rgb(88, 166, 255)),
+                        );
+                    }
+                    if ui.input(|i| i.pointer.any_released()) {
+                        *action = Some(TreeAction::DropOnto {
+                            dragged_id,
+                            target_id: node.id,
+                            into_container: is_container,
+                            after: true,
+                        });
+                    }
+                }
+            }
             resp.context_menu(|ui| {
+                if ui.button("📋 Duplicate").clicked() {
+                    *action = Some(TreeAction::Duplicate(node.id));
+                    ui.close_menu();
+                }
                 if ui.button("📦 Save Subtree as Prefab...").clicked() {
                     *action = Some(TreeAction::SaveAsPrefab(node.id));
                     ui.close_menu();
@@ -1195,24 +1869,165 @@ impl VisualBuilderApp {
             return;
         };
 
+        let mut placement_action: Option<PlacementAction> = None;
+
         let Some(node) = Self::find_node_mut(&mut self.nodes, sel_id) else {
             ui.label("Selected widget not found.");
             return;
         };
 
-        match &mut node.widget {
-            WidgetNode::TopMenuBar { menus } => {
-                ui.strong("Top Menu Bar");
-                if ui.button("+ Add Menu").clicked() {
-                    menus.push(MenuSpec {
-                        title: "Menu".to_owned(),
-                        items: vec![MenuItemSpec {
-                            label: "Action".to_owned(),
-                            action_fn: "menu.action".to_owned(),
-                        }],
+        let is_root_only = node.widget.is_root_only();
+        ui.horizontal_wrapped(|ui| {
+            if ui.small_button("📋 Duplicate").clicked() {
+                placement_action = Some(PlacementAction::Duplicate(sel_id));
+            }
+            if !is_root_only {
+                if ui
+                    .small_button("⬅ Left Panel")
+                    .on_hover_text("Dock into Left SidePanel")
+                    .clicked()
+                {
+                    placement_action = Some(PlacementAction::MoveToSidePanel {
+                        node_id: sel_id,
+                        is_left: true,
                     });
                 }
+                if ui
+                    .small_button("➡ Right Panel")
+                    .on_hover_text("Dock into Right SidePanel")
+                    .clicked()
+                {
+                    placement_action = Some(PlacementAction::MoveToSidePanel {
+                        node_id: sel_id,
+                        is_left: false,
+                    });
+                }
+                if ui
+                    .small_button("⬜ Main Canvas")
+                    .on_hover_text("Move to main CentralPanel root")
+                    .clicked()
+                {
+                    placement_action = Some(PlacementAction::MoveToRoot(sel_id));
+                }
+                if ui
+                    .small_button("🪟 Pop Out")
+                    .on_hover_text("Pop out into a floating Window")
+                    .clicked()
+                {
+                    placement_action = Some(PlacementAction::PopOutWindow(sel_id));
+                }
+            }
+        });
+
+        // SpaceIDE-style 12-Column Span & Pixel Offset + Snap-to-Grid controls
+        if !is_root_only {
+            let snap_enabled = self.snap_to_grid;
+            let snap_step = self.snap_step.max(1.0);
+            let snap_fn = |v: f32| -> f32 {
+                if snap_enabled {
+                    (v / snap_step).round() * snap_step
+                } else {
+                    v.round()
+                }
+            };
+
+            ui.horizontal(|ui| {
+                ui.label("12-Col Span:");
+                ui.add(egui::Slider::new(&mut node.col_span, 1..=12).show_value(true));
+            });
+            ui.horizontal_wrapped(|ui| {
+                for &(span, lbl) in &[
+                    (3, "¼ (3)"),
+                    (4, "⅓ (4)"),
+                    (6, "½ (6)"),
+                    (8, "⅔ (8)"),
+                    (12, "Full (12)"),
+                ] {
+                    if ui.selectable_label(node.col_span == span, lbl).clicked() {
+                        node.col_span = span;
+                    }
+                }
+            });
+
+            ui.add_space(4.0);
+            ui.strong("Position Offset (px)");
+            ui.horizontal(|ui| {
+                ui.label("X:");
+                if ui.small_button("−").clicked() {
+                    node.offset_x = (node.offset_x - snap_step).max(0.0);
+                }
+                let rx = ui.add(
+                    egui::DragValue::new(&mut node.offset_x)
+                        .range(0.0..=1200.0)
+                        .speed(1.0)
+                        .suffix(" px"),
+                );
+                if rx.changed() && snap_enabled {
+                    node.offset_x = snap_fn(node.offset_x).max(0.0);
+                }
+                if ui.small_button("+").clicked() {
+                    node.offset_x = snap_fn(node.offset_x + snap_step).max(0.0);
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label("Y:");
+                if ui.small_button("−").clicked() {
+                    node.offset_y = (node.offset_y - snap_step).max(0.0);
+                }
+                let ry = ui.add(
+                    egui::DragValue::new(&mut node.offset_y)
+                        .range(0.0..=1200.0)
+                        .speed(1.0)
+                        .suffix(" px"),
+                );
+                if ry.changed() && snap_enabled {
+                    node.offset_y = snap_fn(node.offset_y).max(0.0);
+                }
+                if ui.small_button("+").clicked() {
+                    node.offset_y = snap_fn(node.offset_y + snap_step).max(0.0);
+                }
+            });
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .small_button("🧲 Snap to Grid")
+                    .on_hover_text("Snap X/Y pixel offsets to the current grid step")
+                    .clicked()
+                {
+                    node.offset_x = ((node.offset_x / snap_step).round() * snap_step).max(0.0);
+                    node.offset_y = ((node.offset_y / snap_step).round() * snap_step).max(0.0);
+                }
+                if ui.small_button("↺ Reset (0, 0)").clicked() {
+                    node.offset_x = 0.0;
+                    node.offset_y = 0.0;
+                }
+            });
+        }
+        ui.separator();
+
+        match &mut node.widget {
+            WidgetNode::TopMenuBar {
+                brand,
+                menus,
+                quick_actions,
+                right_actions,
+            } => {
+                ui.strong("Program Top Nav Bar");
+                ui.label("Brand / App Title:");
+                ui.text_edit_singleline(brand);
                 ui.add_space(6.0);
+
+                ui.horizontal(|ui| {
+                    ui.strong("Dropdown Menus");
+                    if ui.small_button("+ Menu").clicked() {
+                        menus.push(MenuSpec {
+                            title: "Menu".to_owned(),
+                            items: vec![MenuItemSpec {
+                                label: "Action".to_owned(),
+                                action_fn: "menu.action".to_owned(),
+                            }],
+                        });
+                    }
+                });
 
                 let mut remove_menu = None;
                 for (m_idx, menu) in menus.iter_mut().enumerate() {
@@ -1224,18 +2039,25 @@ impl VisualBuilderApp {
                                 remove_menu = Some(m_idx);
                             }
                         });
+                        let mut remove_item = None;
                         for (i_idx, item) in menu.items.iter_mut().enumerate() {
                             ui.horizontal(|ui| {
                                 ui.label("Item:");
                                 ui.text_edit_singleline(&mut item.label);
+                                if ui.small_button("✕").clicked() {
+                                    remove_item = Some(i_idx);
+                                }
                             });
-                            ui.label("Event Key:");
+                            ui.label("Action Event:");
                             Self::key_picker_ui(
                                 ui,
                                 &mut item.action_fn,
                                 &suggestions.events,
                                 &format!("menu_ev_{}_{}", m_idx, i_idx),
                             );
+                        }
+                        if let Some(i_idx) = remove_item {
+                            menu.items.remove(i_idx);
                         }
                         if ui.small_button("+ Add Item").clicked() {
                             menu.items.push(MenuItemSpec {
@@ -1247,6 +2069,115 @@ impl VisualBuilderApp {
                 }
                 if let Some(idx) = remove_menu {
                     menus.remove(idx);
+                }
+
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.strong("Direct Nav Buttons");
+                    if ui.small_button("+ Action").clicked() {
+                        quick_actions.push(MenuItemSpec {
+                            label: "▶ Run".to_owned(),
+                            action_fn: "shell.run".to_owned(),
+                        });
+                    }
+                });
+                let mut remove_qa = None;
+                for (q_idx, qa) in quick_actions.iter_mut().enumerate() {
+                    ui.group(|ui| {
+                        ui.horizontal(|ui| {
+                            ui.label("Button:");
+                            ui.text_edit_singleline(&mut qa.label);
+                            if ui.small_button("✕").clicked() {
+                                remove_qa = Some(q_idx);
+                            }
+                        });
+                        Self::key_picker_ui(
+                            ui,
+                            &mut qa.action_fn,
+                            &suggestions.events,
+                            &format!("qa_ev_{}", q_idx),
+                        );
+                    });
+                }
+                if let Some(idx) = remove_qa {
+                    quick_actions.remove(idx);
+                }
+
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.strong("Right-Aligned Buttons");
+                    if ui.small_button("+ Right Action").clicked() {
+                        right_actions.push(MenuItemSpec {
+                            label: "⚙ Settings".to_owned(),
+                            action_fn: "settings.toggle".to_owned(),
+                        });
+                    }
+                });
+                let mut remove_ra = None;
+                for (r_idx, ra) in right_actions.iter_mut().enumerate() {
+                    ui.group(|ui| {
+                        ui.horizontal(|ui| {
+                            ui.label("Button:");
+                            ui.text_edit_singleline(&mut ra.label);
+                            if ui.small_button("✕").clicked() {
+                                remove_ra = Some(r_idx);
+                            }
+                        });
+                        Self::key_picker_ui(
+                            ui,
+                            &mut ra.action_fn,
+                            &suggestions.events,
+                            &format!("ra_ev_{}", r_idx),
+                        );
+                    });
+                }
+                if let Some(idx) = remove_ra {
+                    right_actions.remove(idx);
+                }
+            }
+            WidgetNode::BottomBar {
+                left_text,
+                status_var,
+                right_text,
+                actions,
+            } => {
+                ui.strong("Program Footer / Status Bar");
+                ui.label("Left Label:");
+                ui.text_edit_singleline(left_text);
+                ui.label("Live Status DataBus Key (String):");
+                Self::key_picker_ui(ui, status_var, &suggestions.strings, "footer_st_key");
+                ui.label("Right Info Text:");
+                ui.text_edit_singleline(right_text);
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.strong("Footer Buttons");
+                    if ui.small_button("+ Action").clicked() {
+                        actions.push(MenuItemSpec {
+                            label: "💾 Save".to_owned(),
+                            action_fn: "config.save".to_owned(),
+                        });
+                    }
+                });
+                let mut remove_act = None;
+                for (a_idx, act) in actions.iter_mut().enumerate() {
+                    ui.group(|ui| {
+                        ui.horizontal(|ui| {
+                            ui.label("Button:");
+                            ui.text_edit_singleline(&mut act.label);
+                            if ui.small_button("✕").clicked() {
+                                remove_act = Some(a_idx);
+                            }
+                        });
+                        Self::key_picker_ui(
+                            ui,
+                            &mut act.action_fn,
+                            &suggestions.events,
+                            &format!("footer_ev_{}", a_idx),
+                        );
+                    });
+                }
+                if let Some(idx) = remove_act {
+                    actions.remove(idx);
                 }
             }
             WidgetNode::SidePanel {
@@ -1334,6 +2265,27 @@ impl VisualBuilderApp {
                 ui.add(egui::Slider::new(num_columns, 1..=6).text("Columns"));
                 ui.checkbox(striped, "Striped Rows");
                 ui.label(format!("Contains {} child widget(s).", children.len()));
+            }
+            WidgetNode::GridRow12 {
+                gap,
+                show_guides,
+                children,
+            } => {
+                ui.strong("12-Column Responsive Grid");
+                ui.add(
+                    egui::Slider::new(gap, 0.0..=24.0)
+                        .text("Column Gap")
+                        .suffix(" px"),
+                );
+                ui.checkbox(show_guides, "Show 12-Col Guides (Arrange Mode)");
+                ui.label(format!("Contains {} child widget(s).", children.len()));
+                ui.label(
+                    egui::RichText::new(
+                        "Select any child widget to adjust its 12-Col Span (1–12). Rows wrap automatically at 12 columns.",
+                    )
+                    .small()
+                    .italics(),
+                );
             }
             WidgetNode::CollapsingHeader {
                 title,
@@ -1503,6 +2455,10 @@ impl VisualBuilderApp {
                 ui.checkbox(show_grid, "Show Grid");
             }
         }
+
+        if let Some(action) = placement_action {
+            self.apply_placement_action(action);
+        }
     }
 
     fn render_palette(&mut self, ui: &mut egui::Ui) {
@@ -1515,14 +2471,55 @@ impl VisualBuilderApp {
 
         ui.strong("Root Containers");
         ui.horizontal_wrapped(|ui| {
-            if ui.button("+ Menu Bar").clicked() {
+            if ui.button("+ Top Nav Bar").clicked() {
                 self.add_widget(WidgetNode::TopMenuBar {
-                    menus: vec![MenuSpec {
-                        title: "File".to_owned(),
-                        items: vec![MenuItemSpec {
-                            label: "Open".to_owned(),
-                            action_fn: "on_open".to_owned(),
-                        }],
+                    brand: "My App".to_owned(),
+                    menus: vec![
+                        MenuSpec {
+                            title: "File".to_owned(),
+                            items: vec![
+                                MenuItemSpec {
+                                    label: "Open...".to_owned(),
+                                    action_fn: "file.pick_file".to_owned(),
+                                },
+                                MenuItemSpec {
+                                    label: "Save".to_owned(),
+                                    action_fn: "io.write".to_owned(),
+                                },
+                            ],
+                        },
+                        MenuSpec {
+                            title: "Edit".to_owned(),
+                            items: vec![
+                                MenuItemSpec {
+                                    label: "Copy".to_owned(),
+                                    action_fn: "clip.copy".to_owned(),
+                                },
+                                MenuItemSpec {
+                                    label: "Paste".to_owned(),
+                                    action_fn: "clip.paste".to_owned(),
+                                },
+                            ],
+                        },
+                    ],
+                    quick_actions: vec![MenuItemSpec {
+                        label: "▶ Run".to_owned(),
+                        action_fn: "shell.run".to_owned(),
+                    }],
+                    right_actions: vec![MenuItemSpec {
+                        label: "⚙ Settings".to_owned(),
+                        action_fn: "settings.toggle".to_owned(),
+                    }],
+                });
+            }
+            if ui.button("+ Footer Bar").clicked() {
+                self.add_widget(WidgetNode::BottomBar {
+                    left_text: "Ready".to_owned(),
+                    status_var: "io.status".to_owned(),
+                    right_text: "UTF-8  |  egui Studio".to_owned(),
+                    actions: vec![MenuItemSpec {
+                        label: "💾 Save".to_owned(),
+                        action_fn: "config.save".to_owned(),
                     }],
                 });
             }
@@ -1576,6 +2573,17 @@ impl VisualBuilderApp {
                     id: format!("grid_{}", n),
                     num_columns: 2,
                     striped: true,
+                    children: Vec::new(),
+                });
+            }
+            if ui
+                .button("+ 12-Col Grid")
+                .on_hover_text("SpaceIDE-style 12-column responsive layout container")
+                .clicked()
+            {
+                self.add_widget(WidgetNode::GridRow12 {
+                    gap: 8.0,
+                    show_guides: true,
                     children: Vec::new(),
                 });
             }
@@ -2210,9 +3218,75 @@ impl VisualBuilderApp {
             }
         }
 
+        // Escape cancels any active SpaceIDE-style canvas/tree drag
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) && self.drag_node_id.is_some() {
+            self.drag_node_id = None;
+            self.preview_log = "Cancelled widget move.".to_owned();
+        }
+
+        // Arrow-key pixel nudging for the selected element in Arrange mode
+        if self.canvas_edit_mode && !ctx.wants_keyboard_input() {
+            if let Some(sel_id) = self.selected_id {
+                let step = if self.snap_to_grid {
+                    self.snap_step.max(1.0)
+                } else {
+                    1.0
+                };
+                let (dx, dy) = ctx.input(|i| {
+                    let mut x = 0.0f32;
+                    let mut y = 0.0f32;
+                    if i.key_pressed(egui::Key::ArrowLeft) {
+                        x -= step;
+                    }
+                    if i.key_pressed(egui::Key::ArrowRight) {
+                        x += step;
+                    }
+                    if i.key_pressed(egui::Key::ArrowUp) {
+                        y -= step;
+                    }
+                    if i.key_pressed(egui::Key::ArrowDown) {
+                        y += step;
+                    }
+                    (x, y)
+                });
+                if dx != 0.0 || dy != 0.0 {
+                    if let Some(node) = Self::find_node_mut(&mut self.nodes, sel_id) {
+                        if !node.widget.is_root_only() {
+                            node.offset_x = (node.offset_x + dx).max(0.0);
+                            node.offset_y = (node.offset_y + dy).max(0.0);
+                            self.preview_log = format!(
+                                "Nudged '{}' to ({:.0} px, {:.0} px)",
+                                node.display_name(),
+                                node.offset_x,
+                                node.offset_y
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
         // Top Builder Toolbar
         egui::TopBottomPanel::top("builder_toolbar").show(ctx, |ui| {
             ui.horizontal_wrapped(|ui| {
+                ui.selectable_value(&mut self.canvas_edit_mode, true, "✋ Arrange")
+                    .on_hover_text("Click to select, arrow-key nudge in px, or drag widgets to reorder/dock");
+                ui.selectable_value(&mut self.canvas_edit_mode, false, "▶ Test")
+                    .on_hover_text("Interact with live preview widgets and MiniModules");
+
+                ui.checkbox(&mut self.show_canvas_grid, "# 12-Col");
+                ui.checkbox(&mut self.snap_to_grid, "🧲 Snap");
+                egui::ComboBox::from_id_salt("snap_step_combo")
+                    .selected_text(format!("{:.0}px", self.snap_step))
+                    .width(54.0)
+                    .show_ui(ui, |ui| {
+                        for step in [4.0f32, 8.0, 12.0, 16.0, 24.0] {
+                            ui.selectable_value(&mut self.snap_step, step, format!("{:.0} px", step));
+                        }
+                    });
+
+                ui.separator();
+
                 if ui
                     .add_enabled(!self.undo_stack.is_empty(), egui::Button::new("↩ Undo"))
                     .clicked()
@@ -2304,7 +3378,7 @@ impl VisualBuilderApp {
 
         // Left Panel: Palette / Prefabs / Modules / Assets + Hierarchy Tree
         egui::SidePanel::left("palette_panel")
-            .default_width(305.0)
+            .default_width(255.0)
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     ui.selectable_value(&mut self.left_tab, LeftTab::Palette, "🧩 Palette");
@@ -2364,6 +3438,18 @@ impl VisualBuilderApp {
                             self.push_undo();
                             Self::move_node(&mut self.nodes, id, 1);
                         }
+                        TreeAction::Duplicate(id) => {
+                            self.duplicate_node(id);
+                        }
+                        TreeAction::DropOnto {
+                            dragged_id,
+                            target_id,
+                            into_container,
+                            after,
+                        } => {
+                            self.drag_node_id = None;
+                            self.relocate_node(dragged_id, target_id, into_container, after);
+                        }
                         TreeAction::SaveAsPrefab(id) => {
                             if let Some(node) = Self::find_node_clone(&self.nodes, id) {
                                 let default_name = node.display_name();
@@ -2381,7 +3467,7 @@ impl VisualBuilderApp {
 
         // Right Panel: Property Inspector
         egui::SidePanel::right("inspector_panel")
-            .default_width(265.0)
+            .default_width(245.0)
             .show(ctx, |ui| {
                 egui::ScrollArea::vertical()
                     .id_salt("right_panel_scroll")
@@ -2391,12 +3477,29 @@ impl VisualBuilderApp {
             });
 
         // Center Panel: Live Preview Canvas (inherits Global Theme directly from ctx)
+        self.canvas_rects.clear();
+        let selected_id = self.selected_id;
+        let edit_mode = self.canvas_edit_mode;
+        let mut central_rect = egui::Rect::NOTHING;
+
         egui::CentralPanel::default().show(ctx, |ui| {
-            // Render any TopMenuBars at the top of the preview canvas
+            central_rect = ui.max_rect();
+
+            // Render any TopMenuBars at the top of the preview canvas (Brand + Dropdowns + Action Buttons)
             for node in &self.nodes {
-                if let WidgetNode::TopMenuBar { menus } = &node.widget {
-                    egui::Frame::group(ui.style()).show(ui, |ui| {
+                if let WidgetNode::TopMenuBar {
+                    brand,
+                    menus,
+                    quick_actions,
+                    right_actions,
+                } = &node.widget
+                {
+                    let bar_resp = egui::Frame::group(ui.style()).show(ui, |ui| {
                         egui::menu::bar(ui, |ui| {
+                            if !brand.trim().is_empty() {
+                                ui.strong(brand);
+                                ui.separator();
+                            }
                             for menu in menus {
                                 ui.menu_button(&menu.title, |ui| {
                                     for item in &menu.items {
@@ -2411,9 +3514,122 @@ impl VisualBuilderApp {
                                     }
                                 });
                             }
+                            if !quick_actions.is_empty() {
+                                ui.separator();
+                                for action in quick_actions {
+                                    if ui.button(&action.label).clicked() {
+                                        self.preview_bus.emit(&action.action_fn);
+                                        self.preview_log = format!(
+                                            "Preview: bus.emit({:?})",
+                                            action.action_fn
+                                        );
+                                    }
+                                }
+                            }
+                            if !right_actions.is_empty() {
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        for action in right_actions.iter().rev() {
+                                            if ui.button(&action.label).clicked() {
+                                                self.preview_bus.emit(&action.action_fn);
+                                                self.preview_log = format!(
+                                                    "Preview: bus.emit({:?})",
+                                                    action.action_fn
+                                                );
+                                            }
+                                        }
+                                    },
+                                );
+                            }
                         });
                     });
+                    self.canvas_rects
+                        .push((node.id, bar_resp.response.rect, false));
+                    if edit_mode && selected_id == Some(node.id) {
+                        ui.painter().rect_stroke(
+                            bar_resp.response.rect.expand(2.0),
+                            4.0,
+                            egui::Stroke::new(2.0_f32, egui::Color32::from_rgb(88, 166, 255)),
+                        );
+                    }
                     ui.add_space(6.0);
+                }
+            }
+
+            // Render any BottomBar (Footer / Status Bar) anchored cleanly at the bottom of the preview canvas
+            for node in &self.nodes {
+                if let WidgetNode::BottomBar {
+                    left_text,
+                    status_var,
+                    right_text,
+                    actions,
+                } = &node.widget
+                {
+                    let footer_resp = egui::TopBottomPanel::bottom(format!("preview_footer_{}", node.id))
+                        .show_inside(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                if !left_text.trim().is_empty() {
+                                    ui.label(left_text);
+                                }
+                                if !status_var.trim().is_empty() {
+                                    if let Some(st) = self.preview_bus.strings.get(status_var) {
+                                        ui.separator();
+                                        ui.label(st);
+                                    }
+                                }
+                                if !actions.is_empty() || !right_text.trim().is_empty() {
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if !right_text.trim().is_empty() {
+                                                ui.label(
+                                                    egui::RichText::new(right_text).small().weak(),
+                                                );
+                                            }
+                                            for act in actions.iter().rev() {
+                                                if ui.small_button(&act.label).clicked() {
+                                                    self.preview_bus.emit(&act.action_fn);
+                                                    self.preview_log = format!(
+                                                        "Preview: bus.emit({:?})",
+                                                        act.action_fn
+                                                    );
+                                                }
+                                            }
+                                        },
+                                    );
+                                }
+                            });
+                        });
+                    self.canvas_rects
+                        .push((node.id, footer_resp.response.rect, false));
+                    if edit_mode && selected_id == Some(node.id) {
+                        ui.painter().rect_stroke(
+                            footer_resp.response.rect.shrink(1.0),
+                            3.0,
+                            egui::Stroke::new(2.0_f32, egui::Color32::from_rgb(88, 166, 255)),
+                        );
+                    }
+                }
+            }
+
+            // Draw full-program-area dark-gray 12-column blueprint guides BEHIND all panels & widgets
+            if edit_mode && self.show_canvas_grid {
+                let full_area = ui.available_rect_before_wrap();
+                let gap = 10.0_f32;
+                let col_w = ((full_area.width() - gap * 11.0) / 12.0).max(8.0);
+                let guide_fill = egui::Color32::from_rgba_unmultiplied(60, 64, 72, 24);
+                let guide_stroke = egui::Stroke::new(
+                    1.0_f32,
+                    egui::Color32::from_rgba_unmultiplied(84, 90, 100, 44),
+                );
+                for col in 0..12 {
+                    let x = full_area.left() + col as f32 * (col_w + gap);
+                    let col_rect = egui::Rect::from_min_size(
+                        egui::pos2(x, full_area.top()),
+                        egui::vec2(col_w, full_area.height()),
+                    );
+                    ui.painter().rect(col_rect, 2.0, guide_fill, guide_stroke);
                 }
             }
 
@@ -2431,7 +3647,7 @@ impl VisualBuilderApp {
                     } else {
                         egui::SidePanel::right(format!("preview_{}_{}", node.id, id))
                     };
-                    panel.default_width(*default_width).show_inside(ui, |ui| {
+                    let panel_resp = panel.default_width(*default_width).show_inside(ui, |ui| {
                         for child in children {
                             Self::render_preview_node(
                                 child,
@@ -2440,25 +3656,44 @@ impl VisualBuilderApp {
                                 &self.assets,
                                 &mut self.preview_textures,
                                 &mut self.preview_log,
+                                selected_id,
+                                edit_mode,
+                                &mut self.canvas_rects,
                             );
                         }
                     });
+                    self.canvas_rects
+                        .push((node.id, panel_resp.response.rect, true));
+                    if edit_mode && selected_id == Some(node.id) {
+                        ui.painter().rect_stroke(
+                            panel_resp.response.rect.shrink(1.0),
+                            4.0,
+                            egui::Stroke::new(2.0_f32, egui::Color32::from_rgb(88, 166, 255)),
+                        );
+                    }
                 }
             }
 
-            // Render root-level widgets and layout containers
-            for node in &self.nodes {
-                if !node.widget.is_root_only() {
-                    Self::render_preview_node(
-                        node,
-                        ui,
-                        &mut self.preview_bus,
-                        &self.assets,
-                        &mut self.preview_textures,
-                        &mut self.preview_log,
-                    );
-                }
-            }
+            // Render root-level widgets and layout containers (vertically scrollable on smaller windows)
+            egui::ScrollArea::vertical()
+                .id_salt("central_preview_scroll")
+                .show(ui, |ui| {
+                    for node in &self.nodes {
+                        if !node.widget.is_root_only() {
+                            Self::render_preview_node(
+                                node,
+                                ui,
+                                &mut self.preview_bus,
+                                &self.assets,
+                                &mut self.preview_textures,
+                                &mut self.preview_log,
+                                selected_id,
+                                edit_mode,
+                                &mut self.canvas_rects,
+                            );
+                        }
+                    }
+                });
         });
 
         // Render floating preview Windows (inherits Global Theme directly from ctx)
@@ -2483,11 +3718,122 @@ impl VisualBuilderApp {
                             &self.assets,
                             &mut self.preview_textures,
                             &mut self.preview_log,
+                            selected_id,
+                            edit_mode,
+                            &mut self.canvas_rects,
                         );
                     }
                 });
                 self.preview_bus.bools.insert(open_var.clone(), open);
             }
+        }
+
+        // SpaceIDE-style direct canvas click-to-select & drag-to-move/reorder
+        if self.canvas_edit_mode {
+            let pointer_pos = ctx.input(|i| i.pointer.interact_pos().or_else(|| i.pointer.latest_pos()));
+            let pressed = ctx.input(|i| i.pointer.primary_pressed());
+            let down = ctx.input(|i| i.pointer.primary_down());
+            let released = ctx.input(|i| i.pointer.primary_released());
+
+            // Pick the smallest (innermost) widget rect containing the cursor
+            let hit_node = pointer_pos.and_then(|pos| {
+                if !central_rect.contains(pos) {
+                    return None;
+                }
+                self.canvas_rects
+                    .iter()
+                    .filter(|(_, r, _)| r.contains(pos))
+                    .min_by(|a, b| {
+                        let area_a = a.1.width() * a.1.height();
+                        let area_b = b.1.width() * b.1.height();
+                        area_a.partial_cmp(&area_b).unwrap_or(std::cmp::Ordering::Equal)
+                    })
+                    .copied()
+            });
+
+            if pressed {
+                if let Some((hit_id, _, _)) = hit_node {
+                    self.selected_id = Some(hit_id);
+                    self.drag_node_id = Some(hit_id);
+                }
+            }
+
+            if let Some(dragged_id) = self.drag_node_id {
+                if down {
+                    if let Some(pos) = pointer_pos {
+                        let painter = ctx.layer_painter(egui::LayerId::new(
+                            egui::Order::Foreground,
+                            egui::Id::new("canvas_drag_overlay"),
+                        ));
+                        // Highlight drop target under pointer
+                        if let Some((target_id, target_rect, target_is_container)) = hit_node {
+                            if target_id != dragged_id {
+                                if target_is_container {
+                                    painter.rect_stroke(
+                                        target_rect.expand(2.0),
+                                        4.0,
+                                        egui::Stroke::new(
+                                            2.5_f32,
+                                            egui::Color32::from_rgb(56, 189, 248),
+                                        ),
+                                    );
+                                } else {
+                                    let after = pos.y > target_rect.center().y;
+                                    let y = if after {
+                                        target_rect.bottom() + 2.0
+                                    } else {
+                                        target_rect.top() - 2.0
+                                    };
+                                    painter.line_segment(
+                                        [
+                                            egui::pos2(target_rect.left(), y),
+                                            egui::pos2(target_rect.right(), y),
+                                        ],
+                                        egui::Stroke::new(
+                                            3.0_f32,
+                                            egui::Color32::from_rgb(56, 189, 248),
+                                        ),
+                                    );
+                                }
+                            }
+                        }
+                        // Floating drag pill following the cursor
+                        let pill_rect =
+                            egui::Rect::from_min_size(pos + egui::vec2(12.0, 12.0), egui::vec2(150.0, 22.0));
+                        painter.rect_filled(
+                            pill_rect,
+                            4.0,
+                            egui::Color32::from_rgba_unmultiplied(24, 30, 44, 230),
+                        );
+                        painter.rect_stroke(
+                            pill_rect,
+                            4.0,
+                            egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(88, 166, 255)),
+                        );
+                        painter.text(
+                            pill_rect.center(),
+                            egui::Align2::CENTER_CENTER,
+                            "Moving widget (Esc cancel)",
+                            egui::FontId::proportional(11.0),
+                            egui::Color32::WHITE,
+                        );
+                    }
+                } else if released {
+                    self.drag_node_id = None;
+                    if let (Some(pos), Some((target_id, target_rect, target_is_container))) =
+                        (pointer_pos, hit_node)
+                    {
+                        if target_id != dragged_id {
+                            let after = pos.y > target_rect.center().y;
+                            self.relocate_node(dragged_id, target_id, target_is_container, after);
+                        }
+                    }
+                } else {
+                    self.drag_node_id = None;
+                }
+            }
+        } else if !ctx.input(|i| i.pointer.any_down()) {
+            self.drag_node_id = None;
         }
 
         // Run all enabled MiniModules live every frame (supports timers, filters, async HTTP, and events)

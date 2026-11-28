@@ -58,106 +58,106 @@ pub fn builtin_prefabs() -> Vec<PrefabFile> {
                 crate_name: "rfd".to_owned(),
                 version: "0.15".to_owned(),
             }],
-            root: CanvasNode {
-                id: 1,
-                widget: WidgetNode::Horizontal {
+            root: CanvasNode::new(
+                1,
+                WidgetNode::Horizontal {
                     children: vec![
-                        CanvasNode {
-                            id: 2,
-                            widget: WidgetNode::TextInput {
+                        CanvasNode::new(
+                            2,
+                            WidgetNode::TextInput {
                                 label: "File:".to_owned(),
                                 state_var: "selected_file".to_owned(),
                                 hint: "Choose a file...".to_owned(),
                                 multiline: false,
                                 code_editor: false,
                             },
-                        },
-                        CanvasNode {
-                            id: 3,
-                            widget: WidgetNode::Button {
+                        ),
+                        CanvasNode::new(
+                            3,
+                            WidgetNode::Button {
                                 label: "Browse...".to_owned(),
                                 action_fn: "on_browse_file".to_owned(),
                             },
-                        },
+                        ),
                     ],
                 },
-            },
+            ),
         },
         PrefabFile {
             name: "Media Transport Bar".to_owned(),
             description: "Prev / Play / Pause / Next row with volume slider".to_owned(),
             dependencies: vec![],
-            root: CanvasNode {
-                id: 1,
-                widget: WidgetNode::Horizontal {
+            root: CanvasNode::new(
+                1,
+                WidgetNode::Horizontal {
                     children: vec![
-                        CanvasNode {
-                            id: 2,
-                            widget: WidgetNode::Button {
+                        CanvasNode::new(
+                            2,
+                            WidgetNode::Button {
                                 label: "⏮".to_owned(),
                                 action_fn: "on_prev_track".to_owned(),
                             },
-                        },
-                        CanvasNode {
-                            id: 3,
-                            widget: WidgetNode::Button {
+                        ),
+                        CanvasNode::new(
+                            3,
+                            WidgetNode::Button {
                                 label: "▶ Play".to_owned(),
                                 action_fn: "on_play".to_owned(),
                             },
-                        },
-                        CanvasNode {
-                            id: 4,
-                            widget: WidgetNode::Button {
+                        ),
+                        CanvasNode::new(
+                            4,
+                            WidgetNode::Button {
                                 label: "⏸ Pause".to_owned(),
                                 action_fn: "on_pause".to_owned(),
                             },
-                        },
-                        CanvasNode {
-                            id: 5,
-                            widget: WidgetNode::Button {
+                        ),
+                        CanvasNode::new(
+                            5,
+                            WidgetNode::Button {
                                 label: "⏭".to_owned(),
                                 action_fn: "on_next_track".to_owned(),
                             },
-                        },
-                        CanvasNode {
-                            id: 6,
-                            widget: WidgetNode::Slider {
+                        ),
+                        CanvasNode::new(
+                            6,
+                            WidgetNode::Slider {
                                 label: "Vol".to_owned(),
                                 state_var: "volume".to_owned(),
                                 min: 0.0,
                                 max: 100.0,
                             },
-                        },
+                        ),
                     ],
                 },
-            },
+            ),
         },
         PrefabFile {
             name: "About Dialog".to_owned(),
             description: "Floating About window with heading and close button".to_owned(),
             dependencies: vec![],
-            root: CanvasNode {
-                id: 1,
-                widget: WidgetNode::Window {
+            root: CanvasNode::new(
+                1,
+                WidgetNode::Window {
                     title: "About".to_owned(),
                     open_var: "show_about".to_owned(),
                     children: vec![
-                        CanvasNode {
-                            id: 2,
-                            widget: WidgetNode::Heading {
+                        CanvasNode::new(
+                            2,
+                            WidgetNode::Heading {
                                 text: "My egui Application".to_owned(),
                             },
-                        },
-                        CanvasNode {
-                            id: 3,
-                            widget: WidgetNode::Button {
+                        ),
+                        CanvasNode::new(
+                            3,
+                            WidgetNode::Button {
                                 label: "Check Updates".to_owned(),
                                 action_fn: "on_check_updates".to_owned(),
                             },
-                        },
+                        ),
                     ],
                 },
-            },
+            ),
         },
     ]
 }

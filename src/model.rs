@@ -4,7 +4,22 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum WidgetNode {
     TopMenuBar {
+        #[serde(default)]
+        brand: String,
         menus: Vec<MenuSpec>,
+        #[serde(default)]
+        quick_actions: Vec<MenuItemSpec>,
+        #[serde(default)]
+        right_actions: Vec<MenuItemSpec>,
+    },
+    BottomBar {
+        left_text: String,
+        #[serde(default)]
+        status_var: String,
+        #[serde(default)]
+        right_text: String,
+        #[serde(default)]
+        actions: Vec<MenuItemSpec>,
     },
     SidePanel {
         id: String,
@@ -34,6 +49,11 @@ pub enum WidgetNode {
         id: String,
         num_columns: usize,
         striped: bool,
+        children: Vec<CanvasNode>,
+    },
+    GridRow12 {
+        gap: f32,
+        show_guides: bool,
         children: Vec<CanvasNode>,
     },
     CollapsingHeader {
@@ -103,6 +123,7 @@ impl WidgetNode {
             | Self::Vertical { children }
             | Self::ScrollArea { children, .. }
             | Self::Grid { children, .. }
+            | Self::GridRow12 { children, .. }
             | Self::CollapsingHeader { children, .. } => Some(children),
             _ => None,
         }
@@ -116,6 +137,7 @@ impl WidgetNode {
             | Self::Vertical { children }
             | Self::ScrollArea { children, .. }
             | Self::Grid { children, .. }
+            | Self::GridRow12 { children, .. }
             | Self::CollapsingHeader { children, .. } => Some(children),
             _ => None,
         }
@@ -124,7 +146,10 @@ impl WidgetNode {
     pub fn is_root_only(&self) -> bool {
         matches!(
             self,
-            Self::TopMenuBar { .. } | Self::SidePanel { .. } | Self::Window { .. }
+            Self::TopMenuBar { .. }
+                | Self::BottomBar { .. }
+                | Self::SidePanel { .. }
+                | Self::Window { .. }
         )
     }
 }
@@ -141,16 +166,43 @@ pub struct MenuItemSpec {
     pub action_fn: String,
 }
 
+pub fn default_col_span() -> u8 {
+    4
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CanvasNode {
     pub id: usize,
+    #[serde(default = "default_col_span")]
+    pub col_span: u8,
+    #[serde(default)]
+    pub offset_x: f32,
+    #[serde(default)]
+    pub offset_y: f32,
     pub widget: WidgetNode,
 }
 
 impl CanvasNode {
+    pub fn new(id: usize, widget: WidgetNode) -> Self {
+        Self {
+            id,
+            col_span: default_col_span(),
+            offset_x: 0.0,
+            offset_y: 0.0,
+            widget,
+        }
+    }
+
     pub fn display_name(&self) -> String {
         match &self.widget {
-            WidgetNode::TopMenuBar { .. } => "Top Menu Bar".to_owned(),
+            WidgetNode::TopMenuBar { .. } => "Top Nav Bar".to_owned(),
+            WidgetNode::BottomBar { left_text, .. } => {
+                if left_text.trim().is_empty() {
+                    "Footer Status Bar".to_owned()
+                } else {
+                    format!("Footer: {}", left_text)
+                }
+            }
             WidgetNode::SidePanel { id, is_left, .. } => {
                 let side = if *is_left { "Left" } else { "Right" };
                 format!("SidePanel ({}): {}", side, id)
@@ -162,6 +214,9 @@ impl CanvasNode {
             WidgetNode::Grid {
                 id, num_columns, ..
             } => format!("Grid ({} cols): {}", num_columns, id),
+            WidgetNode::GridRow12 { children, .. } => {
+                format!("12-Col Grid ({} item(s))", children.len())
+            }
             WidgetNode::CollapsingHeader { title, .. } => format!("Collapsing: {}", title),
             WidgetNode::Heading { text } => format!("Heading: {}", text),
             WidgetNode::Button { label, .. } => format!("Button: {}", label),
