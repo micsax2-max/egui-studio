@@ -1,0 +1,311 @@
+{
+  "next_id": 23,
+  "nodes": [
+    {
+      "id": 1,
+      "widget": {
+        "TopMenuBar": {
+          "menus": [
+            {
+              "title": "Files",
+              "items": [
+                {
+                  "label": "Pick Folder...",
+                  "action_fn": "file.pick_folder"
+                },
+                {
+                  "label": "Reveal in Finder",
+                  "action_fn": "open.reveal_path"
+                }
+              ]
+            },
+            {
+              "title": "List",
+              "items": [
+                {
+                  "label": "Sort A-Z",
+                  "action_fn": "list.sort"
+                },
+                {
+                  "label": "Remove Selected",
+                  "action_fn": "list.remove_selected"
+                },
+                {
+                  "label": "Clear List",
+                  "action_fn": "list.clear"
+                }
+              ]
+            },
+            {
+              "title": "Canvas",
+              "items": [
+                {
+                  "label": "Load Demo Scene",
+                  "action_fn": "canvas.demo_scene"
+                },
+                {
+                  "label": "Clear Canvas",
+                  "action_fn": "canvas.clear"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "widget": {
+        "SidePanel": {
+          "id": "file_list_panel",
+          "is_left": true,
+          "default_width": 280.0,
+          "children": [
+            {
+              "id": 3,
+              "widget": {
+                "Heading": {
+                  "text": "File & Item Manager"
+                }
+              }
+            },
+            {
+              "id": 4,
+              "widget": {
+                "Horizontal": {
+                  "children": [
+                    {
+                      "id": 5,
+                      "widget": {
+                        "TextInput": {
+                          "label": "",
+                          "state_var": "list.new_item",
+                          "hint": "Add item or path...",
+                          "multiline": false,
+                          "code_editor": false
+                        }
+                      }
+                    },
+                    {
+                      "id": 6,
+                      "widget": {
+                        "Button": {
+                          "label": "+ Add",
+                          "action_fn": "list.add"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "id": 7,
+              "widget": {
+                "ListView": {
+                  "label": "Dynamic Items",
+                  "items_var": "list.items",
+                  "selected_var": "list.selected",
+                  "on_select_event": "list.item_clicked",
+                  "max_height": 240.0
+                }
+              }
+            },
+            {
+              "id": 8,
+              "widget": {
+                "Horizontal": {
+                  "children": [
+                    {
+                      "id": 9,
+                      "widget": {
+                        "Button": {
+                          "label": "Sort",
+                          "action_fn": "list.sort"
+                        }
+                      }
+                    },
+                    {
+                      "id": 10,
+                      "widget": {
+                        "Button": {
+                          "label": "Remove",
+                          "action_fn": "list.remove_selected"
+                        }
+                      }
+                    },
+                    {
+                      "id": 11,
+                      "widget": {
+                        "Button": {
+                          "label": "Folder...",
+                          "action_fn": "file.pick_folder"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "id": 12,
+              "widget": {
+                "TextInput": {
+                  "label": "Selected:",
+                  "state_var": "list.selected",
+                  "hint": "Click an item above",
+                  "multiline": false,
+                  "code_editor": false
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 13,
+      "widget": {
+        "Heading": {
+          "text": "Interactive 2D Canvas"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "widget": {
+        "Horizontal": {
+          "children": [
+            {
+              "id": 15,
+              "widget": {
+                "Button": {
+                  "label": "Demo Scene",
+                  "action_fn": "canvas.demo_scene"
+                }
+              }
+            },
+            {
+              "id": 16,
+              "widget": {
+                "Button": {
+                  "label": "+ Rect",
+                  "action_fn": "canvas.add_rect"
+                }
+              }
+            },
+            {
+              "id": 17,
+              "widget": {
+                "Button": {
+                  "label": "+ Circle",
+                  "action_fn": "canvas.add_circle"
+                }
+              }
+            },
+            {
+              "id": 18,
+              "widget": {
+                "Button": {
+                  "label": "Clear",
+                  "action_fn": "canvas.clear"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 19,
+      "widget": {
+        "Canvas": {
+          "id": "main_canvas",
+          "commands_var": "canvas.commands",
+          "click_event": "canvas.clicked",
+          "height": 300.0,
+          "show_grid": true
+        }
+      }
+    },
+    {
+      "id": 20,
+      "widget": {
+        "Horizontal": {
+          "children": [
+            {
+              "id": 21,
+              "widget": {
+                "TextInput": {
+                  "label": "List:",
+                  "state_var": "list.status",
+                  "hint": "Ready",
+                  "multiline": false,
+                  "code_editor": false
+                }
+              }
+            },
+            {
+              "id": 22,
+              "widget": {
+                "TextInput": {
+                  "label": "Canvas:",
+                  "state_var": "canvas.status",
+                  "hint": "Click canvas to plot",
+                  "multiline": false,
+                  "code_editor": false
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "extra_deps": [],
+  "theme": {
+    "dark_mode": true,
+    "panel_fill": [
+      28,
+      25,
+      23
+    ],
+    "window_fill": [
+      38,
+      34,
+      31
+    ],
+    "accent_color": [
+      234,
+      148,
+      76
+    ],
+    "widget_bg": [
+      52,
+      46,
+      42
+    ],
+    "widget_hovered": [
+      72,
+      64,
+      58
+    ],
+    "stroke_color": [
+      92,
+      82,
+      74
+    ],
+    "window_rounding": 6.0,
+    "widget_rounding": 4.0,
+    "stroke_width": 1.0,
+    "custom_font_path": null,
+    "custom_font_file": null
+  },
+  "enabled_modules": [
+    "file_picker",
+    "open_external",
+    "list_manager",
+    "canvas_engine"
+  ],
+  "assets": []
+}

@@ -1,0 +1,333 @@
+{
+  "next_id": 23,
+  "nodes": [
+    {
+      "id": 1,
+      "widget": {
+        "TopMenuBar": {
+          "menus": [
+            {
+              "title": "File",
+              "items": [
+                {
+                  "label": "Pick File...",
+                  "action_fn": "file.pick_file"
+                },
+                {
+                  "label": "Open",
+                  "action_fn": "io.read"
+                },
+                {
+                  "label": "Save",
+                  "action_fn": "io.write"
+                },
+                {
+                  "label": "Save Config",
+                  "action_fn": "config.save"
+                }
+              ]
+            },
+            {
+              "title": "Edit",
+              "items": [
+                {
+                  "label": "Copy",
+                  "action_fn": "clip.copy"
+                },
+                {
+                  "label": "Paste",
+                  "action_fn": "clip.paste"
+                }
+              ]
+            },
+            {
+              "title": "Run",
+              "items": [
+                {
+                  "label": "Run Shell Command",
+                  "action_fn": "shell.run"
+                },
+                {
+                  "label": "Clear Output",
+                  "action_fn": "shell.clear"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "widget": {
+        "SidePanel": {
+          "id": "explorer_panel",
+          "is_left": true,
+          "default_width": 280.0,
+          "children": [
+            {
+              "id": 3,
+              "widget": {
+                "Heading": {
+                  "text": "Code Explorer"
+                }
+              }
+            },
+            {
+              "id": 4,
+              "widget": {
+                "TextInput": {
+                  "label": "File:",
+                  "state_var": "io.path",
+                  "hint": "Path to .rs / .txt file...",
+                  "multiline": false,
+                  "code_editor": false
+                }
+              }
+            },
+            {
+              "id": 5,
+              "widget": {
+                "Horizontal": {
+                  "children": [
+                    {
+                      "id": 6,
+                      "widget": {
+                        "Button": {
+                          "label": "Pick...",
+                          "action_fn": "file.pick_file"
+                        }
+                      }
+                    },
+                    {
+                      "id": 7,
+                      "widget": {
+                        "Button": {
+                          "label": "Open",
+                          "action_fn": "io.read"
+                        }
+                      }
+                    },
+                    {
+                      "id": 8,
+                      "widget": {
+                        "Button": {
+                          "label": "Save",
+                          "action_fn": "io.write"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "id": 9,
+              "widget": {
+                "CollapsingHeader": {
+                  "title": "Terminal",
+                  "default_open": true,
+                  "children": [
+                    {
+                      "id": 10,
+                      "widget": {
+                        "TextInput": {
+                          "label": "Cmd:",
+                          "state_var": "shell.command",
+                          "hint": "cargo check",
+                          "multiline": false,
+                          "code_editor": true
+                        }
+                      }
+                    },
+                    {
+                      "id": 11,
+                      "widget": {
+                        "Horizontal": {
+                          "children": [
+                            {
+                              "id": 12,
+                              "widget": {
+                                "Button": {
+                                  "label": "Run",
+                                  "action_fn": "shell.run"
+                                }
+                              }
+                            },
+                            {
+                              "id": 13,
+                              "widget": {
+                                "Button": {
+                                  "label": "Clear",
+                                  "action_fn": "shell.clear"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "id": 14,
+                      "widget": {
+                        "ScrollArea": {
+                          "id": "term_scroll",
+                          "vertical": true,
+                          "horizontal": true,
+                          "max_height": 180.0,
+                          "children": [
+                            {
+                              "id": 15,
+                              "widget": {
+                                "TextInput": {
+                                  "label": "",
+                                  "state_var": "shell.output",
+                                  "hint": "Command output...",
+                                  "multiline": true,
+                                  "code_editor": true
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "id": 16,
+              "widget": {
+                "CollapsingHeader": {
+                  "title": "Activity Log",
+                  "default_open": false,
+                  "children": [
+                    {
+                      "id": 17,
+                      "widget": {
+                        "TextInput": {
+                          "label": "",
+                          "state_var": "log.output",
+                          "hint": "Events...",
+                          "multiline": true,
+                          "code_editor": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 18,
+      "widget": {
+        "Horizontal": {
+          "children": [
+            {
+              "id": 19,
+              "widget": {
+                "TextInput": {
+                  "label": "Status:",
+                  "state_var": "io.status",
+                  "hint": "Ready",
+                  "multiline": false,
+                  "code_editor": false
+                }
+              }
+            },
+            {
+              "id": 20,
+              "widget": {
+                "TextInput": {
+                  "label": "Shell:",
+                  "state_var": "shell.status",
+                  "hint": "Idle",
+                  "multiline": false,
+                  "code_editor": false
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 21,
+      "widget": {
+        "ScrollArea": {
+          "id": "editor_scroll",
+          "vertical": true,
+          "horizontal": true,
+          "max_height": 0.0,
+          "children": [
+            {
+              "id": 22,
+              "widget": {
+                "TextInput": {
+                  "label": "",
+                  "state_var": "io.content",
+                  "hint": "// Open a file or start typing code...",
+                  "multiline": true,
+                  "code_editor": true
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "extra_deps": [],
+  "theme": {
+    "dark_mode": true,
+    "panel_fill": [
+      18,
+      20,
+      26
+    ],
+    "window_fill": [
+      24,
+      27,
+      36
+    ],
+    "accent_color": [
+      88,
+      166,
+      255
+    ],
+    "widget_bg": [
+      35,
+      40,
+      52
+    ],
+    "widget_hovered": [
+      50,
+      58,
+      76
+    ],
+    "stroke_color": [
+      64,
+      72,
+      92
+    ],
+    "window_rounding": 8.0,
+    "widget_rounding": 5.0,
+    "stroke_width": 1.0,
+    "custom_font_path": null,
+    "custom_font_file": null
+  },
+  "enabled_modules": [
+    "file_picker",
+    "file_io",
+    "clipboard",
+    "shell_runner",
+    "config_saver",
+    "activity_logger"
+  ],
+  "assets": []
+}
