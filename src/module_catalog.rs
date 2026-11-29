@@ -1,8 +1,11 @@
 use crate::external_modules::ExternalModuleSpec;
+use crate::modules::calculator::CalculatorModule;
+use crate::modules::patience::PatienceModule;
 use crate::modules::pro_engines::{
     CanvasEngineModule, DiscScannerModule, DownloaderModule, FfmpegToolsModule, ImageCacheModule,
     ListManagerModule, MediaProbeModule,
 };
+use crate::modules::sudoku::SudokuModule;
 use crate::modules::{
     ActivityLoggerModule, ClipboardModule, ConfigSaverModule, DesktopNotifyModule, FileIoModule,
     FilePickerModule, HttpClientModule, MiniModule, OpenExternalModule, ShellRunnerModule,
@@ -320,6 +323,56 @@ pub const MODULE_CATALOG: &[ModuleSpec] = &[
         usize_keys: &[],
         source_code: CANVAS_ENGINE_SRC,
     },
+    ModuleSpec {
+        id: "calculator_engine",
+        category: ModuleCategory::TimingAndUtilities,
+        init_expr: "CalculatorModule::default()",
+        display_name: "Calculator Engine",
+        description: "Full desktop calculator logic (chained ops, decimals, percent, sign, backspace & history).",
+        dependencies: &[],
+        event_keys: &[
+            "calc.0", "calc.1", "calc.2", "calc.3", "calc.4", "calc.5", "calc.6", "calc.7",
+            "calc.8", "calc.9", "calc.dot", "calc.add", "calc.sub", "calc.mul", "calc.div",
+            "calc.eq", "calc.clear", "calc.back", "calc.sign", "calc.pct", "calc.clear_history",
+        ],
+        bool_keys: &[],
+        float_keys: &[],
+        string_keys: &["calc.display", "calc.expr", "calc.history"],
+        usize_keys: &[],
+        source_code: include_str!("modules/calculator.rs"),
+    },
+    ModuleSpec {
+        id: "sudoku_engine",
+        category: ModuleCategory::ProEngines,
+        init_expr: "SudokuModule::default()",
+        display_name: "Sudoku Engine",
+        description: "Playable 9x9 Sudoku with 3 built-in puzzles, conflict detection, hints & board canvas.",
+        dependencies: &[],
+        event_keys: &[
+            "sudoku.clicked", "sudoku.set_1", "sudoku.set_2", "sudoku.set_3", "sudoku.set_4",
+            "sudoku.set_5", "sudoku.set_6", "sudoku.set_7", "sudoku.set_8", "sudoku.set_9",
+            "sudoku.erase", "sudoku.hint", "sudoku.check", "sudoku.new",
+        ],
+        bool_keys: &[],
+        float_keys: &["canvas.mouse_x", "canvas.mouse_y"],
+        string_keys: &["sudoku.commands", "sudoku.status"],
+        usize_keys: &[],
+        source_code: include_str!("modules/sudoku.rs"),
+    },
+    ModuleSpec {
+        id: "patience_engine",
+        category: ModuleCategory::ProEngines,
+        init_expr: "PatienceModule::default()",
+        display_name: "Patience Solitaire Engine",
+        description: "Classic Microsoft Klondike Patience card game rendered on a green-felt Canvas.",
+        dependencies: &[],
+        event_keys: &["patience.clicked", "patience.auto", "patience.new_deal"],
+        bool_keys: &[],
+        float_keys: &["canvas.mouse_x", "canvas.mouse_y"],
+        string_keys: &["patience.commands", "patience.status", "patience.score"],
+        usize_keys: &[],
+        source_code: include_str!("modules/patience.rs"),
+    },
 ];
 
 pub fn find_module_spec(id: &str) -> Option<&'static ModuleSpec> {
@@ -346,6 +399,9 @@ pub fn create_live_module(id: &str) -> Option<Box<dyn MiniModule>> {
         "downloader" => Some(Box::new(DownloaderModule::default())),
         "list_manager" => Some(Box::new(ListManagerModule)),
         "canvas_engine" => Some(Box::new(CanvasEngineModule::default())),
+        "calculator_engine" => Some(Box::new(CalculatorModule::default())),
+        "sudoku_engine" => Some(Box::new(SudokuModule::default())),
+        "patience_engine" => Some(Box::new(PatienceModule::default())),
         _ => None,
     }
 }

@@ -3,7 +3,6 @@ use crate::model::sanitize_ident;
 use eframe::egui;
 use serde_json::json;
 use std::fs;
-use std::io::Write;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
@@ -16,6 +15,7 @@ pub enum AiProvider {
 
 pub enum AiAction {
     SavedMiniModule(String),
+    ApplyUiLayout(String),
 }
 
 pub struct AiAssistantPanel {
@@ -82,11 +82,13 @@ impl AiAssistantPanel {
 
         thread::spawn(move || {
             let system_prompt = "You are a Rust and egui 0.29 expert. \
-                Return clean, compiling Rust code that fits the DataBus / MiniModule architecture:\n\
+                Return complete, compiling Rust code in a single ```rust code block with minimal commentary. \
+                Do NOT claim you already edited files on disk; the user will click 'Apply to ui_layout.rs' or 'Save as MiniModule'. \
+                DataBus / MiniModule architecture:\n\
                 - `pub struct DataBus { pub bools: HashMap<String, bool>, pub floats: HashMap<String, f32>, pub strings: HashMap<String, String>, pub usizes: HashMap<String, usize>, pub events: Vec<String> }`\n\
                 - `pub trait MiniModule { fn name(&self) -> &'static str; fn update(&mut self, bus: &mut DataBus); }`\n\
                 Use `use super::{DataBus, MiniModule};` when writing a MiniModule. \
-                Return a single ```rust code block with minimal commentary.";
+                When updating `src/ui_layout.rs`, return the complete `pub fn render_ui(ctx: &egui::Context, bus: &mut DataBus)` file, keeping `egui::ScrollArea::both()` and updating `ui.allocate_space(...)` to cover any new elements so shrinking the window never cuts off content.";
 
             let full_user_msg = format!(
                 "Current project context (src/ui_layout.rs):\n```rust\n{}\n```\n\nRequest:\n{}",
@@ -96,14 +98,17 @@ impl AiAssistantPanel {
             let result = match provider {
                 AiProvider::OpenAiCompatible => {
                     let body = json!({
-                        "model": model,
+                        "model": model.trim(),
                         "messages": [
                             { "role": "system", "content": system_prompt },
                             { "role": "user", "content": full_user_msg }
                         ],
                         "temperature": 0.2
                     });
-                    post_json_curl(&endpoint, &api_key, false, &body).and_then(|val| {
+                    post_json_curl(endpoint.trim(), &api_key, false, &body).and_then(|val| {
+                        if let Some(msg) = val["error"]["message"].as_str() {
+                            return Err(format!("API error: {}", msg));
+                        }
                         val["choices"][0]["message"]["content"]
                             .as_str()
                             .map(|s| s.to_owned())
@@ -113,12 +118,22 @@ impl AiAssistantPanel {
                     })
                 }
                 AiProvider::Gemini => {
-                    if api_key.trim().is_empty() {
+                    let clean_key: String = api_key
+                        .chars()
+                        .filter(|c| !c.is_whitespace() && !c.is_control())
+                        .collect();
+                    let clean_model: String = model
+                        .chars()
+                        .filter(|c| !c.is_whitespace() && !c.is_control())
+                        .collect();
+                    if clean_key.is_empty() {
                         Err("Set a Gemini API Key (or GEMINI_API_KEY env var).".to_owned())
+                    } else if clean_model.is_empty() {
+                        Err("Select or enter a Gemini model name.".to_owned())
                     } else {
                         let url = format!(
                             "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent",
-                            model.trim()
+                            clean_model
                         );
                         let body = json!({
                             "system_instruction": {
@@ -129,16 +144,37 @@ impl AiAssistantPanel {
                                 "parts": [{ "text": full_user_msg }]
                             }],
                             "generationConfig": {
-                                "temperature": 0.2
+                                "temperature": 0.2,
+                                "maxOutputTokens": 8192
                             }
                         });
-                        post_json_curl(&url, &api_key, true, &body).and_then(|val| {
-                            val["candidates"][0]["content"]["parts"][0]["text"]
-                                .as_str()
-                                .map(|s| s.to_owned())
+                        post_json_curl(&url, &clean_key, true, &body).and_then(|val| {
+                            if let Some(msg) = val["error"]["message"].as_str() {
+                                return Err(format!("Gemini API error: {}", msg));
+                            }
+                            let candidate = &val["candidates"][0];
+                            let parts = candidate["content"]["parts"]
+                                .as_array()
                                 .ok_or_else(|| {
                                     format!("Unexpected Gemini response format: {}", val)
-                                })
+                                })?;
+                            let mut combined = String::new();
+                            for part in parts {
+                                // Skip internal thinking parts if present
+                                if part["thought"].as_bool() == Some(true) {
+                                    continue;
+                                }
+                                if let Some(t) = part["text"].as_str() {
+                                    combined.push_str(t);
+                                }
+                            }
+                            if combined.trim().is_empty() {
+                                return Err(format!("Gemini returned empty text: {}", val));
+                            }
+                            if candidate["finishReason"].as_str() == Some("MAX_TOKENS") {
+                                combined.push_str("\n// [Note: Output hit maxOutputTokens limit]");
+                            }
+                            Ok(combined)
                         })
                     }
                 }
@@ -224,19 +260,31 @@ impl AiAssistantPanel {
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.label("Provider:");
-                            ui.selectable_value(
-                                &mut self.provider,
-                                AiProvider::OpenAiCompatible,
-                                "OpenAI / Ollama",
-                            );
-                            ui.selectable_value(
-                                &mut self.provider,
-                                AiProvider::Gemini,
-                                "Google Gemini",
-                            );
+                            if ui
+                                .selectable_value(
+                                    &mut self.provider,
+                                    AiProvider::OpenAiCompatible,
+                                    "OpenAI / Ollama",
+                                )
+                                .clicked()
+                                && self.model.starts_with("gemini-")
+                            {
+                                self.model = "qwen2.5-coder".to_owned();
+                            }
+                            if ui
+                                .selectable_value(
+                                    &mut self.provider,
+                                    AiProvider::Gemini,
+                                    "Google Gemini",
+                                )
+                                .clicked()
+                                && !self.model.starts_with("gemini-")
+                            {
+                                self.model = "gemini-4-hydrogen".to_owned();
+                            }
                         });
 
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             ui.label("Presets:");
                             if ui.small_button("Ollama Local").clicked() {
                                 self.provider = AiProvider::OpenAiCompatible;
@@ -244,11 +292,19 @@ impl AiAssistantPanel {
                                     "http://localhost:11434/v1/chat/completions".to_owned();
                                 self.model = "qwen2.5-coder".to_owned();
                             }
-                            if ui.small_button("Gemini 2.5 Flash").clicked() {
+                            if ui.small_button("Gemini 4 Hydrogen").clicked() {
                                 self.provider = AiProvider::Gemini;
-                                self.model = "gemini-2.5-flash".to_owned();
+                                self.model = "gemini-4-hydrogen".to_owned();
                             }
-                            if ui.small_button("OpenAI GPT-4o").clicked() {
+                            if ui.small_button("Gemini 4 Carbon").clicked() {
+                                self.provider = AiProvider::Gemini;
+                                self.model = "gemini-4-carbon".to_owned();
+                            }
+                            if ui.small_button("Gemini 3.8 Flash").clicked() {
+                                self.provider = AiProvider::Gemini;
+                                self.model = "gemini-3.8-flash".to_owned();
+                            }
+                            if ui.small_button("OpenAI").clicked() {
                                 self.provider = AiProvider::OpenAiCompatible;
                                 self.endpoint =
                                     "https://api.openai.com/v1/chat/completions".to_owned();
@@ -259,26 +315,59 @@ impl AiAssistantPanel {
                         if self.provider == AiProvider::OpenAiCompatible {
                             ui.horizontal(|ui| {
                                 ui.label("Endpoint:");
-                                ui.text_edit_singleline(&mut self.endpoint);
+                                let out = egui::TextEdit::singleline(&mut self.endpoint).show(ui);
+                                attach_text_context_menu(ui, &out, &mut self.endpoint, true);
                             });
                         }
                         ui.horizontal(|ui| {
                             ui.label("Model:");
-                            ui.text_edit_singleline(&mut self.model);
+                            let out = egui::TextEdit::singleline(&mut self.model)
+                                .desired_width(210.0)
+                                .show(ui);
+                            attach_text_context_menu(ui, &out, &mut self.model, true);
+                            let model_choices: &[(&str, &str)] = match self.provider {
+                                AiProvider::Gemini => &[
+                                    ("gemini-4-hydrogen", "Gemini 4 Hydrogen (Fast Coding)"),
+                                    ("gemini-4-argon", "Gemini 4 Argon (Efficient Reasoning)"),
+                                    ("gemini-4-neon", "Gemini 4 Neon (Fast Frontier)"),
+                                    ("gemini-4-carbon", "Gemini 4 Carbon (Strongest Reasoning)"),
+                                    ("gemini-3.8-flash", "Gemini 3.8 Flash (Flash Coding)"),
+                                    ("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite (Lightweight)"),
+                                ],
+                                AiProvider::OpenAiCompatible => &[
+                                    ("qwen2.5-coder", "qwen2.5-coder (Ollama)"),
+                                    ("gpt-4o-mini", "gpt-4o-mini (OpenAI)"),
+                                    ("gpt-4o", "gpt-4o (OpenAI)"),
+                                    ("o3-mini", "o3-mini (OpenAI)"),
+                                ],
+                            };
+                            egui::ComboBox::from_id_salt("ai_model_picker")
+                                .selected_text("▾ Models")
+                                .width(92.0)
+                                .show_ui(ui, |ui| {
+                                    for &(id, label) in model_choices {
+                                        if ui.selectable_label(self.model == id, label).clicked() {
+                                            self.model = id.to_owned();
+                                        }
+                                    }
+                                });
                         });
                         ui.horizontal(|ui| {
                             ui.label("API Key:");
-                            ui.add(egui::TextEdit::singleline(&mut self.api_key).password(true));
+                            let out = egui::TextEdit::singleline(&mut self.api_key)
+                                .password(true)
+                                .show(ui);
+                            attach_text_context_menu(ui, &out, &mut self.api_key, true);
                         });
                     });
 
                 ui.separator();
                 ui.label("What would you like to add, generate, or fix?");
-                ui.add(
-                    egui::TextEdit::multiline(&mut self.prompt)
-                        .desired_rows(3)
-                        .desired_width(f32::INFINITY),
-                );
+                let prompt_out = egui::TextEdit::multiline(&mut self.prompt)
+                    .desired_rows(3)
+                    .desired_width(f32::INFINITY)
+                    .show(ui);
+                attach_text_context_menu(ui, &prompt_out, &mut self.prompt, true);
 
                 ui.horizontal_wrapped(|ui| {
                     let busy = self.in_flight.is_some();
@@ -295,9 +384,28 @@ impl AiAssistantPanel {
                         ctx.copy_text(extract_rust_code(&self.response_code));
                         self.status = "Copied Rust code to clipboard.".to_owned();
                     }
+                    if ui
+                        .add_enabled(
+                            !self.response_code.trim().is_empty(),
+                            egui::Button::new("📥 Apply & Run ui_layout.rs"),
+                        )
+                        .on_hover_text(
+                            "Write the generated Rust code directly to src/ui_layout.rs and launch the app",
+                        )
+                        .clicked()
+                    {
+                        let code = extract_rust_code(&self.response_code);
+                        if !code.trim().is_empty() {
+                            action = Some(AiAction::ApplyUiLayout(code));
+                            self.status = "Applied generated code to src/ui_layout.rs.".to_owned();
+                        }
+                    }
                     ui.separator();
                     ui.label("Module:");
-                    ui.add(egui::TextEdit::singleline(&mut self.module_name).desired_width(120.0));
+                    let mod_out = egui::TextEdit::singleline(&mut self.module_name)
+                        .desired_width(120.0)
+                        .show(ui);
+                    attach_text_context_menu(ui, &mod_out, &mut self.module_name, true);
                     if ui
                         .add_enabled(
                             !self.response_code.trim().is_empty(),
@@ -313,11 +421,12 @@ impl AiAssistantPanel {
                 ui.separator();
 
                 egui::ScrollArea::both().show(ui, |ui| {
-                    ui.add(
-                        egui::TextEdit::multiline(&mut self.response_code)
-                            .code_editor()
-                            .desired_width(f32::INFINITY),
-                    );
+                    let code_out = egui::TextEdit::multiline(&mut self.response_code)
+                        .code_editor()
+                        .desired_rows(14)
+                        .desired_width(f32::INFINITY)
+                        .show(ui);
+                    attach_text_context_menu(ui, &code_out, &mut self.response_code, true);
                 });
             });
 
@@ -334,9 +443,24 @@ fn post_json_curl(
 ) -> Result<serde_json::Value, String> {
     let payload = serde_json::to_string(body).map_err(|e| format!("Serialize error: {}", e))?;
 
+    // Write payload to a temp file so macOS libcurl 8.7.1 has an exact Content-Length
+    // (piping via `--data-binary @-` over HTTP/2 can trigger `curl: (43)` on macOS).
+    let tmp_path = std::env::temp_dir().join(format!(
+        "egui_studio_ai_req_{}.json",
+        std::process::id()
+    ));
+    fs::write(&tmp_path, payload.as_bytes())
+        .map_err(|e| format!("Failed writing temp request body: {}", e))?;
+
+    let clean_key: String = api_key
+        .chars()
+        .filter(|c| !c.is_whitespace() && !c.is_control())
+        .collect();
+
     let mut cmd = Command::new("curl");
     cmd.args([
         "-sS",
+        "--http1.1",
         "-X",
         "POST",
         "--max-time",
@@ -345,32 +469,25 @@ fn post_json_curl(
         "Content-Type: application/json",
     ]);
 
-    if !api_key.trim().is_empty() {
+    if !clean_key.is_empty() {
         if is_gemini {
-            cmd.args(["-H", &format!("x-goog-api-key: {}", api_key.trim())]);
+            cmd.args(["-H", &format!("x-goog-api-key: {}", clean_key)]);
         } else {
-            cmd.args(["-H", &format!("Authorization: Bearer {}", api_key.trim())]);
+            cmd.args(["-H", &format!("Authorization: Bearer {}", clean_key)]);
         }
     }
 
-    cmd.args(["--data-binary", "@-", url])
-        .stdin(Stdio::piped())
+    let data_arg = format!("@{}", tmp_path.display());
+    cmd.args(["--data-binary", &data_arg, url])
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
 
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("Failed to spawn curl: {}", e))?;
-
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin
-            .write_all(payload.as_bytes())
-            .map_err(|e| format!("Failed writing request body: {}", e))?;
-    }
-
-    let output = child
-        .wait_with_output()
-        .map_err(|e| format!("Request failed: {}", e))?;
+    let output = cmd
+        .output()
+        .map_err(|e| format!("Failed to run curl: {}", e));
+    let _ = fs::remove_file(&tmp_path);
+    let output = output?;
 
     if !output.status.success() {
         return Err(format!(
@@ -382,6 +499,109 @@ fn post_json_curl(
 
     serde_json::from_slice::<serde_json::Value>(&output.stdout)
         .map_err(|e| format!("JSON parse error: {}", e))
+}
+
+fn char_to_byte_idx(s: &str, char_idx: usize) -> usize {
+    s.char_indices()
+        .nth(char_idx)
+        .map(|(b, _)| b)
+        .unwrap_or(s.len())
+}
+
+/// Attaches a native-style right-click context menu (Cut, Copy, Paste, Select All)
+/// to any `egui::TextEdit` output, complementing native left-drag text selection.
+pub fn attach_text_context_menu(
+    ui: &egui::Ui,
+    output: &egui::text_edit::TextEditOutput,
+    text: &mut String,
+    allow_edit: bool,
+) {
+    let ctx = ui.ctx().clone();
+    let id = output.response.id;
+    let cursor_range = output.cursor_range;
+    let mut state = output.state.clone();
+
+    output.response.context_menu(|ui| {
+        let sel_bounds = cursor_range.map(|r| {
+            let [lo, hi] = r.sorted_cursors();
+            (lo.ccursor.index, hi.ccursor.index)
+        });
+        let has_selection = sel_bounds.is_some_and(|(lo, hi)| hi > lo);
+
+        if allow_edit {
+            if ui
+                .add_enabled(has_selection, egui::Button::new("Cut"))
+                .clicked()
+            {
+                if let Some((lo, hi)) = sel_bounds {
+                    let b_lo = char_to_byte_idx(text, lo);
+                    let b_hi = char_to_byte_idx(text, hi);
+                    let selected = text[b_lo..b_hi].to_owned();
+                    ctx.copy_text(selected.clone());
+                    if let Ok(mut cb) = arboard::Clipboard::new() {
+                        let _ = cb.set_text(selected);
+                    }
+                    text.replace_range(b_lo..b_hi, "");
+                    state.cursor.set_char_range(Some(egui::text::CCursorRange::one(
+                        egui::text::CCursor::new(lo),
+                    )));
+                    state.clone().store(&ctx, id);
+                    ctx.memory_mut(|m| m.request_focus(id));
+                }
+                ui.close_menu();
+            }
+        }
+
+        if ui.button("Copy").clicked() {
+            let copied = if let Some((lo, hi)) = sel_bounds.filter(|(lo, hi)| hi > lo) {
+                let b_lo = char_to_byte_idx(text, lo);
+                let b_hi = char_to_byte_idx(text, hi);
+                text[b_lo..b_hi].to_owned()
+            } else {
+                text.clone()
+            };
+            ctx.copy_text(copied.clone());
+            if let Ok(mut cb) = arboard::Clipboard::new() {
+                let _ = cb.set_text(copied);
+            }
+            ui.close_menu();
+        }
+
+        if allow_edit && ui.button("Paste").clicked() {
+            if let Ok(mut cb) = arboard::Clipboard::new() {
+                if let Ok(clip) = cb.get_text() {
+                    let clip_chars = clip.chars().count();
+                    let (lo, hi) = sel_bounds.unwrap_or_else(|| {
+                        let end = text.chars().count();
+                        (end, end)
+                    });
+                    let b_lo = char_to_byte_idx(text, lo);
+                    let b_hi = char_to_byte_idx(text, hi);
+                    text.replace_range(b_lo..b_hi, &clip);
+                    let new_pos = lo + clip_chars;
+                    state.cursor.set_char_range(Some(egui::text::CCursorRange::one(
+                        egui::text::CCursor::new(new_pos),
+                    )));
+                    state.clone().store(&ctx, id);
+                    ctx.memory_mut(|m| m.request_focus(id));
+                }
+            }
+            ui.close_menu();
+        }
+
+        ui.separator();
+
+        if ui.button("Select All").clicked() {
+            let len = text.chars().count();
+            state.cursor.set_char_range(Some(egui::text::CCursorRange::two(
+                egui::text::CCursor::new(0),
+                egui::text::CCursor::new(len),
+            )));
+            state.store(&ctx, id);
+            ctx.memory_mut(|m| m.request_focus(id));
+            ui.close_menu();
+        }
+    });
 }
 
 fn extract_rust_code(raw: &str) -> String {

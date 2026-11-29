@@ -1,0 +1,241 @@
+{
+  "next_id": 7,
+  "nodes": [
+    {
+      "id": 1,
+      "col_span": 4,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
+      "width": 0.0,
+      "height": 0.0,
+      "free_pos": false,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "TopMenuBar": {
+          "brand": "Patience Solitaire",
+          "menus": [
+            {
+              "title": "Game",
+              "items": [
+                {
+                  "label": "New Deal",
+                  "action_fn": "patience.new_deal"
+                },
+                {
+                  "label": "Auto-Foundation",
+                  "action_fn": "patience.auto"
+                }
+              ]
+            }
+          ],
+          "quick_actions": [
+            {
+              "label": "New Deal",
+              "action_fn": "patience.new_deal"
+            },
+            {
+              "label": "Auto-Foundation",
+              "action_fn": "patience.auto"
+            }
+          ],
+          "right_actions": []
+        }
+      }
+    },
+    {
+      "id": 2,
+      "col_span": 4,
+      "offset_x": 16.0,
+      "offset_y": 12.0,
+      "width": 240.0,
+      "height": 0.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "TextInput": {
+          "label": "",
+          "state_var": "patience.score",
+          "hint": "Score: 0  |  Moves: 0",
+          "multiline": false,
+          "code_editor": true
+        }
+      }
+    },
+    {
+      "id": 3,
+      "col_span": 4,
+      "offset_x": 272.0,
+      "offset_y": 12.0,
+      "width": 136.0,
+      "height": 26.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "Button": {
+          "label": "Auto-Foundation",
+          "action_fn": "patience.auto"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "col_span": 4,
+      "offset_x": 416.0,
+      "offset_y": 12.0,
+      "width": 96.0,
+      "height": 26.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "Button": {
+          "label": "New Deal",
+          "action_fn": "patience.new_deal"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "col_span": 4,
+      "offset_x": 16.0,
+      "offset_y": 48.0,
+      "width": 560.0,
+      "height": 440.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "Canvas": {
+          "id": "patience_table",
+          "commands_var": "patience.commands",
+          "click_event": "patience.clicked",
+          "height": 440.0,
+          "show_grid": false
+        }
+      }
+    },
+    {
+      "id": 6,
+      "col_span": 4,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
+      "width": 0.0,
+      "height": 0.0,
+      "free_pos": false,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "BottomBar": {
+          "left_text": "Patience",
+          "status_var": "patience.status",
+          "right_text": "S=Spades H=Hearts C=Clubs D=Diamonds",
+          "actions": []
+        }
+      }
+    }
+  ],
+  "extra_deps": [],
+  "theme": {
+    "dark_mode": true,
+    "panel_fill": [
+      28,
+      25,
+      23
+    ],
+    "window_fill": [
+      38,
+      34,
+      31
+    ],
+    "accent_color": [
+      232,
+      155,
+      76
+    ],
+    "widget_bg": [
+      52,
+      46,
+      42
+    ],
+    "widget_hovered": [
+      72,
+      64,
+      58
+    ],
+    "stroke_color": [
+      94,
+      84,
+      75
+    ],
+    "text_color": [
+      238,
+      230,
+      220
+    ],
+    "text_hover_color": [
+      255,
+      244,
+      226
+    ],
+    "window_rounding": 6.0,
+    "widget_rounding": 4.0,
+    "stroke_width": 1.0,
+    "custom_font_path": null,
+    "custom_font_file": null
+  },
+  "enabled_modules": [
+    "patience_engine"
+  ],
+  "assets": []
+}

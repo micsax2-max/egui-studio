@@ -16,6 +16,14 @@ mod color32_rgb {
     }
 }
 
+fn default_text_color() -> egui::Color32 {
+    egui::Color32::from_rgb(214, 222, 235)
+}
+
+fn default_text_hover_color() -> egui::Color32 {
+    egui::Color32::from_rgb(255, 255, 255)
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct ThemeConfig {
     pub dark_mode: bool,
@@ -31,6 +39,10 @@ pub struct ThemeConfig {
     pub widget_hovered: egui::Color32,
     #[serde(with = "color32_rgb")]
     pub stroke_color: egui::Color32,
+    #[serde(with = "color32_rgb", default = "default_text_color")]
+    pub text_color: egui::Color32,
+    #[serde(with = "color32_rgb", default = "default_text_hover_color")]
+    pub text_hover_color: egui::Color32,
     pub window_rounding: f32,
     pub widget_rounding: f32,
     pub stroke_width: f32,
@@ -47,15 +59,27 @@ impl Default for ThemeConfig {
 }
 
 impl ThemeConfig {
+    /// Picks crisp white or deep charcoal text automatically for maximum readability on `bg`.
+    pub fn contrast_text_for(bg: egui::Color32) -> egui::Color32 {
+        let lum = 0.2126 * bg.r() as f32 + 0.7152 * bg.g() as f32 + 0.0722 * bg.b() as f32;
+        if lum > 145.0 {
+            egui::Color32::from_rgb(18, 20, 26)
+        } else {
+            egui::Color32::from_rgb(255, 255, 255)
+        }
+    }
+
     pub fn midnight_dark() -> Self {
         Self {
             dark_mode: true,
             panel_fill: egui::Color32::from_rgb(18, 20, 26),
             window_fill: egui::Color32::from_rgb(24, 27, 36),
-            accent_color: egui::Color32::from_rgb(88, 166, 255),
+            accent_color: egui::Color32::from_rgb(59, 130, 246),
             widget_bg: egui::Color32::from_rgb(35, 40, 52),
             widget_hovered: egui::Color32::from_rgb(50, 58, 76),
             stroke_color: egui::Color32::from_rgb(64, 72, 92),
+            text_color: egui::Color32::from_rgb(220, 228, 240),
+            text_hover_color: egui::Color32::from_rgb(255, 255, 255),
             window_rounding: 8.0,
             widget_rounding: 5.0,
             stroke_width: 1.0,
@@ -69,12 +93,90 @@ impl ThemeConfig {
             dark_mode: true,
             panel_fill: egui::Color32::from_rgb(28, 25, 23),
             window_fill: egui::Color32::from_rgb(38, 34, 31),
-            accent_color: egui::Color32::from_rgb(234, 148, 76),
+            accent_color: egui::Color32::from_rgb(232, 155, 76),
             widget_bg: egui::Color32::from_rgb(52, 46, 42),
             widget_hovered: egui::Color32::from_rgb(72, 64, 58),
-            stroke_color: egui::Color32::from_rgb(92, 82, 74),
+            stroke_color: egui::Color32::from_rgb(94, 84, 75),
+            text_color: egui::Color32::from_rgb(238, 230, 220),
+            text_hover_color: egui::Color32::from_rgb(255, 244, 226),
             window_rounding: 6.0,
             widget_rounding: 4.0,
+            stroke_width: 1.0,
+            custom_font_path: None,
+            custom_font_file: None,
+        }
+    }
+
+    pub fn emerald_night() -> Self {
+        Self {
+            dark_mode: true,
+            panel_fill: egui::Color32::from_rgb(16, 24, 22),
+            window_fill: egui::Color32::from_rgb(22, 33, 30),
+            accent_color: egui::Color32::from_rgb(16, 185, 129),
+            widget_bg: egui::Color32::from_rgb(31, 46, 42),
+            widget_hovered: egui::Color32::from_rgb(42, 64, 58),
+            stroke_color: egui::Color32::from_rgb(58, 86, 78),
+            text_color: egui::Color32::from_rgb(218, 238, 230),
+            text_hover_color: egui::Color32::from_rgb(255, 255, 255),
+            window_rounding: 8.0,
+            widget_rounding: 5.0,
+            stroke_width: 1.0,
+            custom_font_path: None,
+            custom_font_file: None,
+        }
+    }
+
+    pub fn nordic_frost() -> Self {
+        Self {
+            dark_mode: true,
+            panel_fill: egui::Color32::from_rgb(26, 31, 41),
+            window_fill: egui::Color32::from_rgb(34, 41, 54),
+            accent_color: egui::Color32::from_rgb(56, 189, 248),
+            widget_bg: egui::Color32::from_rgb(46, 55, 72),
+            widget_hovered: egui::Color32::from_rgb(60, 72, 94),
+            stroke_color: egui::Color32::from_rgb(78, 92, 118),
+            text_color: egui::Color32::from_rgb(226, 234, 244),
+            text_hover_color: egui::Color32::from_rgb(255, 255, 255),
+            window_rounding: 8.0,
+            widget_rounding: 5.0,
+            stroke_width: 1.0,
+            custom_font_path: None,
+            custom_font_file: None,
+        }
+    }
+
+    pub fn rose_noir() -> Self {
+        Self {
+            dark_mode: true,
+            panel_fill: egui::Color32::from_rgb(22, 18, 22),
+            window_fill: egui::Color32::from_rgb(32, 26, 32),
+            accent_color: egui::Color32::from_rgb(225, 29, 72),
+            widget_bg: egui::Color32::from_rgb(46, 37, 46),
+            widget_hovered: egui::Color32::from_rgb(66, 52, 66),
+            stroke_color: egui::Color32::from_rgb(86, 68, 86),
+            text_color: egui::Color32::from_rgb(240, 228, 234),
+            text_hover_color: egui::Color32::from_rgb(255, 255, 255),
+            window_rounding: 8.0,
+            widget_rounding: 5.0,
+            stroke_width: 1.0,
+            custom_font_path: None,
+            custom_font_file: None,
+        }
+    }
+
+    pub fn royal_amethyst() -> Self {
+        Self {
+            dark_mode: true,
+            panel_fill: egui::Color32::from_rgb(21, 18, 32),
+            window_fill: egui::Color32::from_rgb(30, 26, 46),
+            accent_color: egui::Color32::from_rgb(139, 92, 246),
+            widget_bg: egui::Color32::from_rgb(44, 38, 66),
+            widget_hovered: egui::Color32::from_rgb(60, 52, 88),
+            stroke_color: egui::Color32::from_rgb(80, 70, 114),
+            text_color: egui::Color32::from_rgb(232, 226, 246),
+            text_hover_color: egui::Color32::from_rgb(255, 255, 255),
+            window_rounding: 8.0,
+            widget_rounding: 5.0,
             stroke_width: 1.0,
             custom_font_path: None,
             custom_font_file: None,
@@ -88,10 +190,31 @@ impl ThemeConfig {
             window_fill: egui::Color32::from_rgb(255, 255, 255),
             accent_color: egui::Color32::from_rgb(37, 99, 235),
             widget_bg: egui::Color32::from_rgb(229, 233, 240),
-            widget_hovered: egui::Color32::from_rgb(212, 218, 228),
-            stroke_color: egui::Color32::from_rgb(190, 198, 210),
+            widget_hovered: egui::Color32::from_rgb(210, 218, 230),
+            stroke_color: egui::Color32::from_rgb(186, 194, 208),
+            text_color: egui::Color32::from_rgb(26, 32, 44),
+            text_hover_color: egui::Color32::from_rgb(15, 23, 42),
             window_rounding: 8.0,
             widget_rounding: 5.0,
+            stroke_width: 1.0,
+            custom_font_path: None,
+            custom_font_file: None,
+        }
+    }
+
+    pub fn warm_paper() -> Self {
+        Self {
+            dark_mode: false,
+            panel_fill: egui::Color32::from_rgb(246, 241, 232),
+            window_fill: egui::Color32::from_rgb(253, 250, 244),
+            accent_color: egui::Color32::from_rgb(180, 83, 9),
+            widget_bg: egui::Color32::from_rgb(234, 226, 212),
+            widget_hovered: egui::Color32::from_rgb(220, 209, 192),
+            stroke_color: egui::Color32::from_rgb(196, 182, 162),
+            text_color: egui::Color32::from_rgb(44, 34, 24),
+            text_hover_color: egui::Color32::from_rgb(24, 18, 12),
+            window_rounding: 6.0,
+            widget_rounding: 4.0,
             stroke_width: 1.0,
             custom_font_path: None,
             custom_font_file: None,
@@ -107,6 +230,7 @@ impl ThemeConfig {
 
         let border = egui::Stroke::new(self.stroke_width, self.stroke_color);
         let widget_rounding = egui::Rounding::same(self.widget_rounding);
+        let on_accent = Self::contrast_text_for(self.accent_color);
 
         v.panel_fill = self.panel_fill;
         v.window_fill = self.window_fill;
@@ -114,21 +238,29 @@ impl ThemeConfig {
         v.window_stroke = border;
 
         v.selection.bg_fill = self.accent_color;
+        v.selection.stroke = egui::Stroke::new(1.0_f32, on_accent);
         v.hyperlink_color = self.accent_color;
+
+        v.widgets.noninteractive.fg_stroke.color = self.text_color;
 
         v.widgets.inactive.bg_fill = self.widget_bg;
         v.widgets.inactive.weak_bg_fill = self.widget_bg;
         v.widgets.inactive.bg_stroke = border;
+        v.widgets.inactive.fg_stroke.color = self.text_color;
         v.widgets.inactive.rounding = widget_rounding;
 
         v.widgets.hovered.bg_fill = self.widget_hovered;
         v.widgets.hovered.weak_bg_fill = self.widget_hovered;
         v.widgets.hovered.bg_stroke = egui::Stroke::new(self.stroke_width, self.accent_color);
+        v.widgets.hovered.fg_stroke.color = self.text_hover_color;
         v.widgets.hovered.rounding = widget_rounding;
 
         v.widgets.active.bg_fill = self.accent_color;
         v.widgets.active.weak_bg_fill = self.accent_color;
+        v.widgets.active.fg_stroke.color = on_accent;
         v.widgets.active.rounding = widget_rounding;
+
+        v.widgets.open.fg_stroke.color = self.text_hover_color;
 
         v
     }
@@ -161,6 +293,8 @@ impl ThemeConfig {
             String::new()
         };
 
+        let on_accent = Self::contrast_text_for(self.accent_color);
+
         format!(
             r#"// Generated by egui Studio Theme Editor
 // Call `theme::apply_theme(&cc.egui_ctx);` in your app's creation callback.
@@ -179,24 +313,35 @@ pub fn apply_theme(ctx: &egui::Context) {{
     visuals.window_stroke = border;
 
     let accent = egui::Color32::from_rgb({ar}, {ag}, {ab});
+    let on_accent = egui::Color32::from_rgb({oar}, {oag}, {oab});
     visuals.selection.bg_fill = accent;
+    visuals.selection.stroke = egui::Stroke::new(1.0_f32, on_accent);
     visuals.hyperlink_color = accent;
+
+    let text_color = egui::Color32::from_rgb({tr}, {tg}, {tb});
+    let text_hover = egui::Color32::from_rgb({thr}, {thg}, {thb});
+    visuals.widgets.noninteractive.fg_stroke.color = text_color;
 
     let widget_bg = egui::Color32::from_rgb({bgr}, {bgg}, {bgb});
     visuals.widgets.inactive.bg_fill = widget_bg;
     visuals.widgets.inactive.weak_bg_fill = widget_bg;
     visuals.widgets.inactive.bg_stroke = border;
+    visuals.widgets.inactive.fg_stroke.color = text_color;
     visuals.widgets.inactive.rounding = widget_rounding;
 
     let widget_hovered = egui::Color32::from_rgb({hr}, {hg}, {hb});
     visuals.widgets.hovered.bg_fill = widget_hovered;
     visuals.widgets.hovered.weak_bg_fill = widget_hovered;
     visuals.widgets.hovered.bg_stroke = egui::Stroke::new({sw:.1}_f32, accent);
+    visuals.widgets.hovered.fg_stroke.color = text_hover;
     visuals.widgets.hovered.rounding = widget_rounding;
 
     visuals.widgets.active.bg_fill = accent;
     visuals.widgets.active.weak_bg_fill = accent;
+    visuals.widgets.active.fg_stroke.color = on_accent;
     visuals.widgets.active.rounding = widget_rounding;
+
+    visuals.widgets.open.fg_stroke.color = text_hover;
 
     ctx.set_visuals(visuals);{font_block}}}
 "#,
@@ -216,6 +361,15 @@ pub fn apply_theme(ctx: &egui::Context) {{
             ar = self.accent_color.r(),
             ag = self.accent_color.g(),
             ab = self.accent_color.b(),
+            oar = on_accent.r(),
+            oag = on_accent.g(),
+            oab = on_accent.b(),
+            tr = self.text_color.r(),
+            tg = self.text_color.g(),
+            tb = self.text_color.b(),
+            thr = self.text_hover_color.r(),
+            thg = self.text_hover_color.g(),
+            thb = self.text_hover_color.b(),
             bgr = self.widget_bg.r(),
             bgg = self.widget_bg.g(),
             bgb = self.widget_bg.b(),
@@ -319,24 +473,41 @@ impl ThemeEditorApp {
                     ui.checkbox(&mut self.live_preview, "Live Preview Across Studio");
                     ui.separator();
 
-                    ui.strong("Presets");
-                    ui.horizontal(|ui| {
-                        let keep_path = self.config.custom_font_path.clone();
-                        let keep_file = self.config.custom_font_file.clone();
+                    ui.strong("Presets (High-Contrast)");
+                    let keep_path = self.config.custom_font_path.clone();
+                    let keep_file = self.config.custom_font_file.clone();
+                    let mut picked: Option<ThemeConfig> = None;
+                    ui.horizontal_wrapped(|ui| {
                         if ui.button("Midnight").clicked() {
-                            self.config = ThemeConfig::midnight_dark();
-                            self.config.custom_font_path = keep_path;
-                            self.config.custom_font_file = keep_file;
-                        } else if ui.button("Warm Slate").clicked() {
-                            self.config = ThemeConfig::warm_slate();
-                            self.config.custom_font_path = keep_path;
-                            self.config.custom_font_file = keep_file;
-                        } else if ui.button("Clean Light").clicked() {
-                            self.config = ThemeConfig::clean_light();
-                            self.config.custom_font_path = keep_path;
-                            self.config.custom_font_file = keep_file;
+                            picked = Some(ThemeConfig::midnight_dark());
+                        }
+                        if ui.button("Warm Slate").clicked() {
+                            picked = Some(ThemeConfig::warm_slate());
+                        }
+                        if ui.button("Emerald Night").clicked() {
+                            picked = Some(ThemeConfig::emerald_night());
+                        }
+                        if ui.button("Nordic Frost").clicked() {
+                            picked = Some(ThemeConfig::nordic_frost());
+                        }
+                        if ui.button("Rose Noir").clicked() {
+                            picked = Some(ThemeConfig::rose_noir());
+                        }
+                        if ui.button("Royal Amethyst").clicked() {
+                            picked = Some(ThemeConfig::royal_amethyst());
+                        }
+                        if ui.button("Clean Light").clicked() {
+                            picked = Some(ThemeConfig::clean_light());
+                        }
+                        if ui.button("Warm Paper").clicked() {
+                            picked = Some(ThemeConfig::warm_paper());
                         }
                     });
+                    if let Some(mut next_cfg) = picked {
+                        next_cfg.custom_font_path = keep_path;
+                        next_cfg.custom_font_file = keep_file;
+                        self.config = next_cfg;
+                    }
                     ui.add_space(6.0);
 
                     ui.checkbox(&mut self.config.dark_mode, "Dark Base Mode");
@@ -374,7 +545,9 @@ impl ThemeEditorApp {
                     }
                     ui.separator();
 
-                    ui.strong("Surface & Accent Colors");
+                    ui.strong("Surface, Text & Accent Colors");
+                    Self::rgb_picker(ui, "Font / Text Color", &mut self.config.text_color);
+                    Self::rgb_picker(ui, "Text Rollover Color", &mut self.config.text_hover_color);
                     Self::rgb_picker(ui, "Panel Background", &mut self.config.panel_fill);
                     Self::rgb_picker(ui, "Window Background", &mut self.config.window_fill);
                     Self::rgb_picker(ui, "Accent / Selection", &mut self.config.accent_color);

@@ -1,0 +1,524 @@
+{
+  "next_id": 18,
+  "nodes": [
+    {
+      "id": 1,
+      "col_span": 4,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
+      "width": 0.0,
+      "height": 0.0,
+      "free_pos": false,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "TopMenuBar": {
+          "brand": "Sudoku",
+          "menus": [
+            {
+              "title": "Game",
+              "items": [
+                {
+                  "label": "New Puzzle",
+                  "action_fn": "sudoku.new"
+                },
+                {
+                  "label": "Hint",
+                  "action_fn": "sudoku.hint"
+                },
+                {
+                  "label": "Check Board",
+                  "action_fn": "sudoku.check"
+                }
+              ]
+            }
+          ],
+          "quick_actions": [
+            {
+              "label": "New Puzzle",
+              "action_fn": "sudoku.new"
+            },
+            {
+              "label": "Hint",
+              "action_fn": "sudoku.hint"
+            },
+            {
+              "label": "Check",
+              "action_fn": "sudoku.check"
+            }
+          ],
+          "right_actions": []
+        }
+      }
+    },
+    {
+      "id": 2,
+      "col_span": 4,
+      "offset_x": 16.0,
+      "offset_y": 16.0,
+      "width": 376.0,
+      "height": 376.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "Canvas": {
+          "id": "sudoku_board",
+          "commands_var": "sudoku.commands",
+          "click_event": "sudoku.clicked",
+          "height": 376.0,
+          "show_grid": false
+        }
+      }
+    },
+    {
+      "id": 3,
+      "col_span": 4,
+      "offset_x": 416.0,
+      "offset_y": 24.0,
+      "width": 180.0,
+      "height": 0.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "Heading": {
+          "text": "Number Pad"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "col_span": 4,
+      "offset_x": 416.0,
+      "offset_y": 64.0,
+      "width": 52.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 17.0
+      },
+      "widget": {
+        "Button": {
+          "label": "1",
+          "action_fn": "sudoku.set_1"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "col_span": 4,
+      "offset_x": 476.0,
+      "offset_y": 64.0,
+      "width": 52.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 17.0
+      },
+      "widget": {
+        "Button": {
+          "label": "2",
+          "action_fn": "sudoku.set_2"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "col_span": 4,
+      "offset_x": 536.0,
+      "offset_y": 64.0,
+      "width": 52.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 17.0
+      },
+      "widget": {
+        "Button": {
+          "label": "3",
+          "action_fn": "sudoku.set_3"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "col_span": 4,
+      "offset_x": 416.0,
+      "offset_y": 116.0,
+      "width": 52.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 17.0
+      },
+      "widget": {
+        "Button": {
+          "label": "4",
+          "action_fn": "sudoku.set_4"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "col_span": 4,
+      "offset_x": 476.0,
+      "offset_y": 116.0,
+      "width": 52.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 17.0
+      },
+      "widget": {
+        "Button": {
+          "label": "5",
+          "action_fn": "sudoku.set_5"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "col_span": 4,
+      "offset_x": 536.0,
+      "offset_y": 116.0,
+      "width": 52.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 17.0
+      },
+      "widget": {
+        "Button": {
+          "label": "6",
+          "action_fn": "sudoku.set_6"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "col_span": 4,
+      "offset_x": 416.0,
+      "offset_y": 168.0,
+      "width": 52.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 17.0
+      },
+      "widget": {
+        "Button": {
+          "label": "7",
+          "action_fn": "sudoku.set_7"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "col_span": 4,
+      "offset_x": 476.0,
+      "offset_y": 168.0,
+      "width": 52.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 17.0
+      },
+      "widget": {
+        "Button": {
+          "label": "8",
+          "action_fn": "sudoku.set_8"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "col_span": 4,
+      "offset_x": 536.0,
+      "offset_y": 168.0,
+      "width": 52.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 17.0
+      },
+      "widget": {
+        "Button": {
+          "label": "9",
+          "action_fn": "sudoku.set_9"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "col_span": 4,
+      "offset_x": 416.0,
+      "offset_y": 228.0,
+      "width": 172.0,
+      "height": 36.0,
+      "free_pos": true,
+      "text_color": [
+        239,
+        68,
+        68
+      ],
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "Button": {
+          "label": "Erase Cell",
+          "action_fn": "sudoku.erase"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "col_span": 4,
+      "offset_x": 416.0,
+      "offset_y": 272.0,
+      "width": 82.0,
+      "height": 36.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "Button": {
+          "label": "Hint",
+          "action_fn": "sudoku.hint"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "col_span": 4,
+      "offset_x": 506.0,
+      "offset_y": 272.0,
+      "width": 82.0,
+      "height": 36.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "Button": {
+          "label": "Check",
+          "action_fn": "sudoku.check"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "col_span": 4,
+      "offset_x": 416.0,
+      "offset_y": 316.0,
+      "width": 172.0,
+      "height": 36.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "Button": {
+          "label": "Next Puzzle",
+          "action_fn": "sudoku.new"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "col_span": 4,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
+      "width": 0.0,
+      "height": 0.0,
+      "free_pos": false,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "BottomBar": {
+          "left_text": "Sudoku",
+          "status_var": "sudoku.status",
+          "right_text": "Click a cell in Test mode, then pick 1-9",
+          "actions": []
+        }
+      }
+    }
+  ],
+  "extra_deps": [],
+  "theme": {
+    "dark_mode": false,
+    "panel_fill": [
+      245,
+      246,
+      248
+    ],
+    "window_fill": [
+      255,
+      255,
+      255
+    ],
+    "accent_color": [
+      37,
+      99,
+      235
+    ],
+    "widget_bg": [
+      229,
+      233,
+      240
+    ],
+    "widget_hovered": [
+      210,
+      218,
+      230
+    ],
+    "stroke_color": [
+      186,
+      194,
+      208
+    ],
+    "text_color": [
+      26,
+      32,
+      44
+    ],
+    "text_hover_color": [
+      15,
+      23,
+      42
+    ],
+    "window_rounding": 8.0,
+    "widget_rounding": 5.0,
+    "stroke_width": 1.0,
+    "custom_font_path": null,
+    "custom_font_file": null
+  },
+  "enabled_modules": [
+    "sudoku_engine"
+  ],
+  "assets": []
+}

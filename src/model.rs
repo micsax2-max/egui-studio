@@ -56,6 +56,14 @@ pub enum WidgetNode {
         show_guides: bool,
         children: Vec<CanvasNode>,
     },
+    SplitView {
+        id: String,
+        vertical_split: bool, // true = Left | Right, false = Top / Bottom
+        ratio: f32,           // 0.15..=0.85
+        gap: f32,
+        show_guides: bool,
+        children: Vec<CanvasNode>,
+    },
     CollapsingHeader {
         title: String,
         default_open: bool,
@@ -112,6 +120,11 @@ pub enum WidgetNode {
         height: f32,
         show_grid: bool,
     },
+    AnalogClock {
+        tz_var: String,
+        diameter: f32,
+        show_tz_control: bool,
+    },
 }
 
 impl WidgetNode {
@@ -124,6 +137,7 @@ impl WidgetNode {
             | Self::ScrollArea { children, .. }
             | Self::Grid { children, .. }
             | Self::GridRow12 { children, .. }
+            | Self::SplitView { children, .. }
             | Self::CollapsingHeader { children, .. } => Some(children),
             _ => None,
         }
@@ -138,6 +152,7 @@ impl WidgetNode {
             | Self::ScrollArea { children, .. }
             | Self::Grid { children, .. }
             | Self::GridRow12 { children, .. }
+            | Self::SplitView { children, .. }
             | Self::CollapsingHeader { children, .. } => Some(children),
             _ => None,
         }
@@ -166,6 +181,50 @@ pub struct MenuItemSpec {
     pub action_fn: String,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum TextAlign {
+    #[default]
+    Left,
+    Center,
+    Right,
+    Justify,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum TextScript {
+    #[default]
+    Normal,
+    Superscript,
+    Subscript,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct TextStyleSpec {
+    #[serde(default)]
+    pub align: TextAlign,
+    #[serde(default)]
+    pub bold: bool,
+    #[serde(default)]
+    pub italic: bool,
+    #[serde(default)]
+    pub underline: bool,
+    #[serde(default)]
+    pub script: TextScript,
+    #[serde(default)]
+    pub font_size: f32, // 0.0 = default
+}
+
+impl TextStyleSpec {
+    pub fn is_custom(&self) -> bool {
+        self.align != TextAlign::Left
+            || self.bold
+            || self.italic
+            || self.underline
+            || self.script != TextScript::Normal
+            || self.font_size > 1.0
+    }
+}
+
 pub fn default_col_span() -> u8 {
     4
 }
@@ -179,6 +238,18 @@ pub struct CanvasNode {
     pub offset_x: f32,
     #[serde(default)]
     pub offset_y: f32,
+    #[serde(default)]
+    pub width: f32,
+    #[serde(default)]
+    pub height: f32,
+    #[serde(default)]
+    pub free_pos: bool,
+    #[serde(default)]
+    pub text_color: Option<[u8; 3]>,
+    #[serde(default)]
+    pub bg_color: Option<[u8; 3]>,
+    #[serde(default)]
+    pub text_style: TextStyleSpec,
     pub widget: WidgetNode,
 }
 
@@ -189,8 +260,23 @@ impl CanvasNode {
             col_span: default_col_span(),
             offset_x: 0.0,
             offset_y: 0.0,
+            width: 0.0,
+            height: 0.0,
+            free_pos: false,
+            text_color: None,
+            bg_color: None,
+            text_style: TextStyleSpec::default(),
             widget,
         }
+    }
+
+    pub fn at(mut self, x: f32, y: f32, w: f32, h: f32) -> Self {
+        self.free_pos = true;
+        self.offset_x = x;
+        self.offset_y = y;
+        self.width = w;
+        self.height = h;
+        self
     }
 
     pub fn display_name(&self) -> String {
@@ -217,6 +303,14 @@ impl CanvasNode {
             WidgetNode::GridRow12 { children, .. } => {
                 format!("12-Col Grid ({} item(s))", children.len())
             }
+            WidgetNode::SplitView {
+                id,
+                vertical_split,
+                ..
+            } => {
+                let kind = if *vertical_split { "L | R" } else { "T / B" };
+                format!("Split ({kind}): {id}")
+            }
             WidgetNode::CollapsingHeader { title, .. } => format!("Collapsing: {}", title),
             WidgetNode::Heading { text } => format!("Heading: {}", text),
             WidgetNode::Button { label, .. } => format!("Button: {}", label),
@@ -241,6 +335,7 @@ impl CanvasNode {
                 }
             }
             WidgetNode::Canvas { id, .. } => format!("Canvas: {}", id),
+            WidgetNode::AnalogClock { .. } => "Analog Clock".to_owned(),
         }
     }
 }

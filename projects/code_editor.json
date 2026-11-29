@@ -6,6 +6,19 @@
       "col_span": 4,
       "offset_x": 0.0,
       "offset_y": 0.0,
+      "width": 0.0,
+      "height": 0.0,
+      "free_pos": false,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
       "widget": {
         "TopMenuBar": {
           "brand": "Code Editor",
@@ -68,6 +81,19 @@
       "col_span": 4,
       "offset_x": 0.0,
       "offset_y": 0.0,
+      "width": 0.0,
+      "height": 0.0,
+      "free_pos": false,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
       "widget": {
         "SidePanel": {
           "id": "explorer_panel",
@@ -79,6 +105,19 @@
               "col_span": 4,
               "offset_x": 0.0,
               "offset_y": 0.0,
+              "width": 0.0,
+              "height": 0.0,
+              "free_pos": false,
+              "text_color": null,
+              "bg_color": null,
+              "text_style": {
+                "align": "Left",
+                "bold": false,
+                "italic": false,
+                "underline": false,
+                "script": "Normal",
+                "font_size": 0.0
+              },
               "widget": {
                 "Heading": {
                   "text": "Code Explorer"
@@ -90,6 +129,19 @@
               "col_span": 4,
               "offset_x": 0.0,
               "offset_y": 0.0,
+              "width": 0.0,
+              "height": 0.0,
+              "free_pos": false,
+              "text_color": null,
+              "bg_color": null,
+              "text_style": {
+                "align": "Left",
+                "bold": false,
+                "italic": false,
+                "underline": false,
+                "script": "Normal",
+                "font_size": 0.0
+              },
               "widget": {
                 "TextInput": {
                   "label": "File:",
@@ -105,6 +157,19 @@
               "col_span": 4,
               "offset_x": 0.0,
               "offset_y": 0.0,
+              "width": 0.0,
+              "height": 0.0,
+              "free_pos": false,
+              "text_color": null,
+              "bg_color": null,
+              "text_style": {
+                "align": "Left",
+                "bold": false,
+                "italic": false,
+                "underline": false,
+                "script": "Normal",
+                "font_size": 0.0
+              },
               "widget": {
                 "Horizontal": {
                   "children": [
@@ -113,6 +178,19 @@
                       "col_span": 4,
                       "offset_x": 0.0,
                       "offset_y": 0.0,
+                      "width": 0.0,
+                      "height": 0.0,
+                      "free_pos": false,
+                      "text_color": null,
+                      "bg_color": null,
+                      "text_style": {
+                        "align": "Left",
+                        "bold": false,
+                        "italic": false,
+                        "underline": false,
+                        "script": "Normal",
+                        "font_size": 0.0
+                      },
                       "widget": {
                         "Button": {
                           "label": "Pick...",
@@ -125,6 +203,19 @@
                       "col_span": 4,
                       "offset_x": 0.0,
                       "offset_y": 0.0,
+                      "width": 0.0,
+                      "height": 0.0,
+                      "free_pos": false,
+                      "text_color": null,
+                      "bg_color": null,
+                      "text_style": {
+                        "align": "Left",
+                        "bold": false,
+                        "italic": false,
+                        "underline": false,
+                        "script": "Normal",
+                        "font_size": 0.0
+                      },
                       "widget": {
                         "Button": {
                           "label": "Open",
@@ -137,6 +228,19 @@
                       "col_span": 4,
                       "offset_x": 0.0,
                       "offset_y": 0.0,
+                      "width": 0.0,
+                      "height": 0.0,
+                      "free_pos": false,
+                      "text_color": null,
+                      "bg_color": null,
+                      "text_style": {
+                        "align": "Left",
+                        "bold": false,
+                        "italic": false,
+                        "underline": false,
+                        "script": "Normal",
+                        "font_size": 0.0
+                      },
                       "widget": {
                         "Button": {
                           "label": "Save",
@@ -153,6 +257,19 @@
               "col_span": 4,
               "offset_x": 0.0,
               "offset_y": 0.0,
+              "width": 0.0,
+              "height": 0.0,
+              "free_pos": false,
+              "text_color": null,
+              "bg_color": null,
+              "text_style": {
+                "align": "Left",
+                "bold": false,
+                "italic": false,
+                "underline": false,
+                "script": "Normal",
+                "font_size": 0.0
+              },
               "widget": {
                 "CollapsingHeader": {
                   "title": "Terminal",
@@ -163,6 +280,19 @@
                       "col_span": 4,
                       "offset_x": 0.0,
                       "offset_y": 0.0,
+                      "width": 0.0,
+                      "height": 0.0,
+                      "free_pos": false,
+                      "text_color": null,
+                      "bg_color": null,
+                      "text_style": {
+                        "align": "Left",
+                        "bold": false,
+                        "italic": false,
+                        "underline": false,
+                        "script": "Normal",
+                        "font_size": 0.0
+                      },
                       "widget": {
                         "TextInput": {
                           "label": "Cmd:",
@@ -178,6 +308,19 @@
                       "col_span": 4,
                       "offset_x": 0.0,
                       "offset_y": 0.0,
+                      "width": 0.0,
+                      "height": 0.0,
+                      "free_pos": false,
+                      "text_color": null,
+                      "bg_color": null,
+                      "text_style": {
+                        "align": "Left",
+                        "bold": false,
+                        "italic": false,
+                        "underline": false,
+                        "script": "Normal",
+                        "font_size": 0.0
+                      },
                       "widget": {
                         "Horizontal": {
                           "children": [
@@ -186,6 +329,19 @@
                               "col_span": 4,
                               "offset_x": 0.0,
                               "offset_y": 0.0,
+                              "width": 0.0,
+                              "height": 0.0,
+                              "free_pos": false,
+                              "text_color": null,
+                              "bg_color": null,
+                              "text_style": {
+                                "align": "Left",
+                                "bold": false,
+                                "italic": false,
+                                "underline": false,
+                                "script": "Normal",
+                                "font_size": 0.0
+                              },
                               "widget": {
                                 "Button": {
                                   "label": "Run",
@@ -198,6 +354,19 @@
                               "col_span": 4,
                               "offset_x": 0.0,
                               "offset_y": 0.0,
+                              "width": 0.0,
+                              "height": 0.0,
+                              "free_pos": false,
+                              "text_color": null,
+                              "bg_color": null,
+                              "text_style": {
+                                "align": "Left",
+                                "bold": false,
+                                "italic": false,
+                                "underline": false,
+                                "script": "Normal",
+                                "font_size": 0.0
+                              },
                               "widget": {
                                 "Button": {
                                   "label": "Clear",
@@ -214,6 +383,19 @@
                       "col_span": 4,
                       "offset_x": 0.0,
                       "offset_y": 0.0,
+                      "width": 0.0,
+                      "height": 0.0,
+                      "free_pos": false,
+                      "text_color": null,
+                      "bg_color": null,
+                      "text_style": {
+                        "align": "Left",
+                        "bold": false,
+                        "italic": false,
+                        "underline": false,
+                        "script": "Normal",
+                        "font_size": 0.0
+                      },
                       "widget": {
                         "ScrollArea": {
                           "id": "term_scroll",
@@ -226,6 +408,19 @@
                               "col_span": 4,
                               "offset_x": 0.0,
                               "offset_y": 0.0,
+                              "width": 0.0,
+                              "height": 0.0,
+                              "free_pos": false,
+                              "text_color": null,
+                              "bg_color": null,
+                              "text_style": {
+                                "align": "Left",
+                                "bold": false,
+                                "italic": false,
+                                "underline": false,
+                                "script": "Normal",
+                                "font_size": 0.0
+                              },
                               "widget": {
                                 "TextInput": {
                                   "label": "",
@@ -249,6 +444,19 @@
               "col_span": 4,
               "offset_x": 0.0,
               "offset_y": 0.0,
+              "width": 0.0,
+              "height": 0.0,
+              "free_pos": false,
+              "text_color": null,
+              "bg_color": null,
+              "text_style": {
+                "align": "Left",
+                "bold": false,
+                "italic": false,
+                "underline": false,
+                "script": "Normal",
+                "font_size": 0.0
+              },
               "widget": {
                 "CollapsingHeader": {
                   "title": "Activity Log",
@@ -259,6 +467,19 @@
                       "col_span": 4,
                       "offset_x": 0.0,
                       "offset_y": 0.0,
+                      "width": 0.0,
+                      "height": 0.0,
+                      "free_pos": false,
+                      "text_color": null,
+                      "bg_color": null,
+                      "text_style": {
+                        "align": "Left",
+                        "bold": false,
+                        "italic": false,
+                        "underline": false,
+                        "script": "Normal",
+                        "font_size": 0.0
+                      },
                       "widget": {
                         "TextInput": {
                           "label": "",
@@ -282,6 +503,19 @@
       "col_span": 4,
       "offset_x": 0.0,
       "offset_y": 0.0,
+      "width": 0.0,
+      "height": 0.0,
+      "free_pos": false,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
       "widget": {
         "Horizontal": {
           "children": [
@@ -290,6 +524,19 @@
               "col_span": 4,
               "offset_x": 0.0,
               "offset_y": 0.0,
+              "width": 0.0,
+              "height": 0.0,
+              "free_pos": false,
+              "text_color": null,
+              "bg_color": null,
+              "text_style": {
+                "align": "Left",
+                "bold": false,
+                "italic": false,
+                "underline": false,
+                "script": "Normal",
+                "font_size": 0.0
+              },
               "widget": {
                 "TextInput": {
                   "label": "Status:",
@@ -305,6 +552,19 @@
               "col_span": 4,
               "offset_x": 0.0,
               "offset_y": 0.0,
+              "width": 0.0,
+              "height": 0.0,
+              "free_pos": false,
+              "text_color": null,
+              "bg_color": null,
+              "text_style": {
+                "align": "Left",
+                "bold": false,
+                "italic": false,
+                "underline": false,
+                "script": "Normal",
+                "font_size": 0.0
+              },
               "widget": {
                 "TextInput": {
                   "label": "Shell:",
@@ -324,6 +584,19 @@
       "col_span": 4,
       "offset_x": 0.0,
       "offset_y": 0.0,
+      "width": 0.0,
+      "height": 0.0,
+      "free_pos": false,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
       "widget": {
         "ScrollArea": {
           "id": "editor_scroll",
@@ -336,6 +609,19 @@
               "col_span": 4,
               "offset_x": 0.0,
               "offset_y": 0.0,
+              "width": 0.0,
+              "height": 0.0,
+              "free_pos": false,
+              "text_color": null,
+              "bg_color": null,
+              "text_style": {
+                "align": "Left",
+                "bold": false,
+                "italic": false,
+                "underline": false,
+                "script": "Normal",
+                "font_size": 0.0
+              },
               "widget": {
                 "TextInput": {
                   "label": "",
@@ -365,9 +651,9 @@
       36
     ],
     "accent_color": [
-      88,
-      166,
-      255
+      59,
+      130,
+      246
     ],
     "widget_bg": [
       35,
@@ -383,6 +669,16 @@
       64,
       72,
       92
+    ],
+    "text_color": [
+      220,
+      228,
+      240
+    ],
+    "text_hover_color": [
+      255,
+      255,
+      255
     ],
     "window_rounding": 8.0,
     "widget_rounding": 5.0,

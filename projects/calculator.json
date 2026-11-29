@@ -1,0 +1,816 @@
+{
+  "next_id": 29,
+  "nodes": [
+    {
+      "id": 1,
+      "col_span": 4,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
+      "width": 0.0,
+      "height": 0.0,
+      "free_pos": false,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "TopMenuBar": {
+          "brand": "Calculator",
+          "menus": [
+            {
+              "title": "Edit",
+              "items": [
+                {
+                  "label": "Clear",
+                  "action_fn": "calc.clear"
+                },
+                {
+                  "label": "Clear History",
+                  "action_fn": "calc.clear_history"
+                }
+              ]
+            }
+          ],
+          "quick_actions": [
+            {
+              "label": "C Clear",
+              "action_fn": "calc.clear"
+            }
+          ],
+          "right_actions": []
+        }
+      }
+    },
+    {
+      "id": 2,
+      "col_span": 4,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
+      "width": 0.0,
+      "height": 0.0,
+      "free_pos": false,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "SidePanel": {
+          "id": "calc_history_panel",
+          "is_left": false,
+          "default_width": 210.0,
+          "children": [
+            {
+              "id": 3,
+              "col_span": 4,
+              "offset_x": 0.0,
+              "offset_y": 0.0,
+              "width": 0.0,
+              "height": 0.0,
+              "free_pos": false,
+              "text_color": null,
+              "bg_color": null,
+              "text_style": {
+                "align": "Left",
+                "bold": false,
+                "italic": false,
+                "underline": false,
+                "script": "Normal",
+                "font_size": 0.0
+              },
+              "widget": {
+                "Heading": {
+                  "text": "History"
+                }
+              }
+            },
+            {
+              "id": 4,
+              "col_span": 4,
+              "offset_x": 0.0,
+              "offset_y": 0.0,
+              "width": 0.0,
+              "height": 0.0,
+              "free_pos": false,
+              "text_color": null,
+              "bg_color": null,
+              "text_style": {
+                "align": "Left",
+                "bold": false,
+                "italic": false,
+                "underline": false,
+                "script": "Normal",
+                "font_size": 0.0
+              },
+              "widget": {
+                "ListView": {
+                  "label": "",
+                  "items_var": "calc.history",
+                  "selected_var": "calc.selected_hist",
+                  "on_select_event": "",
+                  "max_height": 300.0
+                }
+              }
+            },
+            {
+              "id": 5,
+              "col_span": 4,
+              "offset_x": 0.0,
+              "offset_y": 0.0,
+              "width": 0.0,
+              "height": 0.0,
+              "free_pos": false,
+              "text_color": null,
+              "bg_color": null,
+              "text_style": {
+                "align": "Left",
+                "bold": false,
+                "italic": false,
+                "underline": false,
+                "script": "Normal",
+                "font_size": 0.0
+              },
+              "widget": {
+                "Button": {
+                  "label": "Clear History",
+                  "action_fn": "calc.clear_history"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 6,
+      "col_span": 4,
+      "offset_x": 24.0,
+      "offset_y": 16.0,
+      "width": 296.0,
+      "height": 0.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Right",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "TextInput": {
+          "label": "",
+          "state_var": "calc.expr",
+          "hint": "",
+          "multiline": false,
+          "code_editor": true
+        }
+      }
+    },
+    {
+      "id": 7,
+      "col_span": 4,
+      "offset_x": 24.0,
+      "offset_y": 48.0,
+      "width": 296.0,
+      "height": 0.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Right",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 24.0
+      },
+      "widget": {
+        "TextInput": {
+          "label": "",
+          "state_var": "calc.display",
+          "hint": "0",
+          "multiline": false,
+          "code_editor": true
+        }
+      }
+    },
+    {
+      "id": 8,
+      "col_span": 4,
+      "offset_x": 24.0,
+      "offset_y": 96.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": [
+        248,
+        113,
+        113
+      ],
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "C",
+          "action_fn": "calc.clear"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "col_span": 4,
+      "offset_x": 100.0,
+      "offset_y": 96.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "DEL",
+          "action_fn": "calc.back"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "col_span": 4,
+      "offset_x": 176.0,
+      "offset_y": 96.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "%",
+          "action_fn": "calc.pct"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "col_span": 4,
+      "offset_x": 252.0,
+      "offset_y": 96.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": [
+        96,
+        165,
+        250
+      ],
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "/",
+          "action_fn": "calc.div"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "col_span": 4,
+      "offset_x": 24.0,
+      "offset_y": 148.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "7",
+          "action_fn": "calc.7"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "col_span": 4,
+      "offset_x": 100.0,
+      "offset_y": 148.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "8",
+          "action_fn": "calc.8"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "col_span": 4,
+      "offset_x": 176.0,
+      "offset_y": 148.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "9",
+          "action_fn": "calc.9"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "col_span": 4,
+      "offset_x": 252.0,
+      "offset_y": 148.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": [
+        96,
+        165,
+        250
+      ],
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "x",
+          "action_fn": "calc.mul"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "col_span": 4,
+      "offset_x": 24.0,
+      "offset_y": 200.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "4",
+          "action_fn": "calc.4"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "col_span": 4,
+      "offset_x": 100.0,
+      "offset_y": 200.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "5",
+          "action_fn": "calc.5"
+        }
+      }
+    },
+    {
+      "id": 18,
+      "col_span": 4,
+      "offset_x": 176.0,
+      "offset_y": 200.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "6",
+          "action_fn": "calc.6"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "col_span": 4,
+      "offset_x": 252.0,
+      "offset_y": 200.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": [
+        96,
+        165,
+        250
+      ],
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "-",
+          "action_fn": "calc.sub"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "col_span": 4,
+      "offset_x": 24.0,
+      "offset_y": 252.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "1",
+          "action_fn": "calc.1"
+        }
+      }
+    },
+    {
+      "id": 21,
+      "col_span": 4,
+      "offset_x": 100.0,
+      "offset_y": 252.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "2",
+          "action_fn": "calc.2"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "col_span": 4,
+      "offset_x": 176.0,
+      "offset_y": 252.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "3",
+          "action_fn": "calc.3"
+        }
+      }
+    },
+    {
+      "id": 23,
+      "col_span": 4,
+      "offset_x": 252.0,
+      "offset_y": 252.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": [
+        96,
+        165,
+        250
+      ],
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "+",
+          "action_fn": "calc.add"
+        }
+      }
+    },
+    {
+      "id": 24,
+      "col_span": 4,
+      "offset_x": 24.0,
+      "offset_y": 304.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "+/-",
+          "action_fn": "calc.sign"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "col_span": 4,
+      "offset_x": 100.0,
+      "offset_y": 304.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "0",
+          "action_fn": "calc.0"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "col_span": 4,
+      "offset_x": 176.0,
+      "offset_y": 304.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": ".",
+          "action_fn": "calc.dot"
+        }
+      }
+    },
+    {
+      "id": 27,
+      "col_span": 4,
+      "offset_x": 252.0,
+      "offset_y": 304.0,
+      "width": 68.0,
+      "height": 44.0,
+      "free_pos": true,
+      "text_color": [
+        74,
+        222,
+        128
+      ],
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 16.0
+      },
+      "widget": {
+        "Button": {
+          "label": "=",
+          "action_fn": "calc.eq"
+        }
+      }
+    },
+    {
+      "id": 28,
+      "col_span": 4,
+      "offset_x": 0.0,
+      "offset_y": 0.0,
+      "width": 0.0,
+      "height": 0.0,
+      "free_pos": false,
+      "text_color": null,
+      "bg_color": null,
+      "text_style": {
+        "align": "Left",
+        "bold": false,
+        "italic": false,
+        "underline": false,
+        "script": "Normal",
+        "font_size": 0.0
+      },
+      "widget": {
+        "BottomBar": {
+          "left_text": "Calculator Demo",
+          "status_var": "calc.expr",
+          "right_text": "Switch to Test mode to calculate!",
+          "actions": []
+        }
+      }
+    }
+  ],
+  "extra_deps": [],
+  "theme": {
+    "dark_mode": true,
+    "panel_fill": [
+      18,
+      20,
+      26
+    ],
+    "window_fill": [
+      24,
+      27,
+      36
+    ],
+    "accent_color": [
+      59,
+      130,
+      246
+    ],
+    "widget_bg": [
+      35,
+      40,
+      52
+    ],
+    "widget_hovered": [
+      50,
+      58,
+      76
+    ],
+    "stroke_color": [
+      64,
+      72,
+      92
+    ],
+    "text_color": [
+      220,
+      228,
+      240
+    ],
+    "text_hover_color": [
+      255,
+      255,
+      255
+    ],
+    "window_rounding": 8.0,
+    "widget_rounding": 5.0,
+    "stroke_width": 1.0,
+    "custom_font_path": null,
+    "custom_font_file": null
+  },
+  "enabled_modules": [
+    "calculator_engine"
+  ],
+  "assets": []
+}

@@ -2,7 +2,9 @@ mod ai_assistant;
 mod ast_import;
 mod builder;
 mod codegen;
+mod demo_projects;
 mod external_modules;
+mod icon_slicer;
 mod injector;
 mod model;
 mod module_catalog;
@@ -20,15 +22,18 @@ enum StudioMode {
     Design,
     ThemeStudio,
     ThemeInspector,
+    IconSlicer,
 }
 
 struct StudioApp {
     mode: StudioMode,
     project_name: String,
     studio_status: String,
+    app_icon_tex: Option<egui::TextureHandle>,
     builder: builder::VisualBuilderApp,
     theme_editor: theme_editor::ThemeEditorApp,
     injector: injector::ThemeInjectorApp,
+    icon_slicer: icon_slicer::IconSlicerApp,
     ai: ai_assistant::AiAssistantPanel,
 }
 
@@ -38,12 +43,33 @@ impl Default for StudioApp {
             mode: StudioMode::Design,
             project_name: "my_egui_app".to_owned(),
             studio_status: String::new(),
+            app_icon_tex: None,
             builder: builder::VisualBuilderApp::default(),
             theme_editor: theme_editor::ThemeEditorApp::default(),
             injector: injector::ThemeInjectorApp::default(),
+            icon_slicer: icon_slicer::IconSlicerApp::default(),
             ai: ai_assistant::AiAssistantPanel::default(),
         }
     }
+}
+
+const APP_ICON_PNG: &[u8] = include_bytes!("../assets/icon_256.png");
+
+fn load_app_icon_data() -> Option<egui::IconData> {
+    let img = image::load_from_memory(APP_ICON_PNG).ok()?.to_rgba8();
+    let (width, height) = img.dimensions();
+    Some(egui::IconData {
+        rgba: img.into_raw(),
+        width,
+        height,
+    })
+}
+
+fn load_app_icon_texture(ctx: &egui::Context) -> Option<egui::TextureHandle> {
+    let img = image::load_from_memory(APP_ICON_PNG).ok()?.to_rgba8();
+    let size = [img.width() as usize, img.height() as usize];
+    let color_image = egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw());
+    Some(ctx.load_texture("studio_app_icon", color_image, egui::TextureOptions::LINEAR))
 }
 
 impl eframe::App for StudioApp {
@@ -51,18 +77,30 @@ impl eframe::App for StudioApp {
         // Apply global theme & custom font live across all modes when enabled
         self.theme_editor.apply_if_enabled(ctx);
 
+        if self.app_icon_tex.is_none() {
+            self.app_icon_tex = load_app_icon_texture(ctx);
+        }
+
         egui::TopBottomPanel::top("studio_mode_bar").show(ctx, |ui| {
             ui.horizontal_wrapped(|ui| {
+                if let Some(ref tex) = self.app_icon_tex {
+                    ui.add(
+                        egui::Image::new(tex)
+                            .fit_to_exact_size(egui::vec2(20.0, 20.0))
+                            .rounding(4.0),
+                    );
+                }
                 ui.strong("egui Studio");
                 ui.separator();
 
-                ui.selectable_value(&mut self.mode, StudioMode::Design, "🧩 Design Mode");
-                ui.selectable_value(&mut self.mode, StudioMode::ThemeStudio, "🖌 Global Theme");
+                ui.selectable_value(&mut self.mode, StudioMode::Design, "Design Mode");
+                ui.selectable_value(&mut self.mode, StudioMode::ThemeStudio, "Global Theme");
                 ui.selectable_value(
                     &mut self.mode,
                     StudioMode::ThemeInspector,
-                    "🔍 Code Inspector",
+                    "Code Inspector",
                 );
+                ui.selectable_value(&mut self.mode, StudioMode::IconSlicer, "Icon Slicer");
 
                 ui.separator();
                 ui.label("Project:");
@@ -125,6 +163,11 @@ impl eframe::App for StudioApp {
                     self.mode = StudioMode::Design;
                 }
             }
+            StudioMode::IconSlicer => {
+                if self.icon_slicer.show(ctx) {
+                    self.builder.reload_studio_icons();
+                }
+            }
         }
 
         // Feed compiler errors from the Build & Run Console straight into the AI Assistant
@@ -134,16 +177,32 @@ impl eframe::App for StudioApp {
 
         // Show floating AI Code Assistant with live ui_layout.rs context
         let context_code = self.builder.generate_rust_code();
-        if let Some(AiAction::SavedMiniModule(mod_id)) = self.ai.show(ctx, &context_code) {
-            self.builder.reload_external_modules(Some(mod_id.clone()));
-            self.studio_status = format!("Saved & enabled AI MiniModule '{}'", mod_id);
+        if let Some(action) = self.ai.show(ctx, &context_code) {
+            match action {
+                AiAction::SavedMiniModule(mod_id) => {
+                    self.builder.reload_external_modules(Some(mod_id.clone()));
+                    self.studio_status = format!("Saved & enabled AI MiniModule '{}'", mod_id);
+                }
+                AiAction::ApplyUiLayout(code) => {
+                    let msg = self.builder.apply_ai_ui_layout(
+                        &code,
+                        &self.project_name,
+                        &self.theme_editor.config,
+                    );
+                    self.studio_status = msg;
+                }
+            }
         }
     }
 }
 
 fn main() -> eframe::Result<()> {
+    let mut viewport = egui::ViewportBuilder::default().with_inner_size([1240.0, 760.0]);
+    if let Some(icon) = load_app_icon_data() {
+        viewport = viewport.with_icon(icon);
+    }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1240.0, 760.0]),
+        viewport,
         ..Default::default()
     };
     eframe::run_native(

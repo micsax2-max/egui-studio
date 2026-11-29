@@ -1,4 +1,4 @@
-use crate::model::{AssetEntry, CanvasNode, WidgetNode};
+use crate::model::{AssetEntry, CanvasNode, TextAlign, TextScript, TextStyleSpec, WidgetNode};
 
 pub fn has_image_widget(nodes: &[CanvasNode]) -> bool {
     for node in nodes {
@@ -12,6 +12,96 @@ pub fn has_image_widget(nodes: &[CanvasNode]) -> bool {
         }
     }
     false
+}
+
+fn emit_layout_job_var(
+    out: &mut String,
+    pad: &str,
+    style: &TextStyleSpec,
+    default_size: f32,
+    monospace: bool,
+    literal_text: &str,
+    wrap_expr: &str,
+) {
+    let base_size = if style.font_size > 1.0 {
+        style.font_size
+    } else {
+        default_size
+    };
+    let (final_size, valign) = match style.script {
+        TextScript::Normal => (base_size, "egui::Align::Center"),
+        TextScript::Superscript => ((base_size * 0.72).max(8.0), "egui::Align::TOP"),
+        TextScript::Subscript => ((base_size * 0.72).max(8.0), "egui::Align::BOTTOM"),
+    };
+    let size = if style.bold && style.script == TextScript::Normal {
+        final_size + 0.8
+    } else {
+        final_size
+    };
+    let family = if monospace {
+        "egui::FontFamily::Monospace"
+    } else {
+        "egui::FontFamily::Proportional"
+    };
+    let color_expr = if style.bold {
+        "ui.visuals().strong_text_color()"
+    } else {
+        "ui.visuals().text_color()"
+    };
+    out.push_str(&format!("{}let mut job = egui::text::LayoutJob::default();\n", pad));
+    out.push_str(&format!("{}job.wrap.max_width = {};\n", pad, wrap_expr));
+    out.push_str(&format!("{}job.halign = egui::Align::LEFT;\n", pad));
+    if style.align == TextAlign::Justify {
+        out.push_str(&format!("{}job.justify = true;\n", pad));
+    }
+    out.push_str(&format!("{}let tc = {};\n", pad, color_expr));
+    let underline_expr = if style.underline {
+        "egui::Stroke::new(1.0_f32, tc)"
+    } else {
+        "egui::Stroke::NONE"
+    };
+    let text_arg = if wrap_expr == "wrap_width" {
+        "string".to_owned()
+    } else {
+        format!("{:?}", literal_text)
+    };
+    out.push_str(&format!(
+        "{}job.append({}, 0.0, egui::TextFormat {{ font_id: egui::FontId::new({:.1}_f32, {}), color: tc, italics: {}, underline: {}, valign: {}, ..Default::default() }});\n",
+        pad, text_arg, size, family, style.italic, underline_expr, valign
+    ));
+}
+
+fn emit_styled_job_block(
+    out: &mut String,
+    pad: &str,
+    style: &TextStyleSpec,
+    default_size: f32,
+    monospace: bool,
+    literal_text: &str,
+    wrap: bool,
+) {
+    let layout = match style.align {
+        TextAlign::Left => "egui::Layout::top_down(egui::Align::LEFT)",
+        TextAlign::Center => "egui::Layout::top_down(egui::Align::Center)",
+        TextAlign::Right => "egui::Layout::top_down(egui::Align::RIGHT)",
+        TextAlign::Justify => "egui::Layout::top_down_justified(egui::Align::LEFT)",
+    };
+    out.push_str(&format!("{}ui.with_layout({}, |ui| {{\n", pad, layout));
+    emit_layout_job_var(
+        out,
+        &format!("{}    ", pad),
+        style,
+        default_size,
+        monospace,
+        literal_text,
+        "ui.available_width().max(40.0)",
+    );
+    if wrap {
+        out.push_str(&format!("{}    ui.add(egui::Label::new(job).wrap());\n", pad));
+    } else {
+        out.push_str(&format!("{}    ui.label(job);\n", pad));
+    }
+    out.push_str(&format!("{}}});\n", pad));
 }
 
 fn clean_key(raw: &str, fallback: &str) -> String {
@@ -163,19 +253,91 @@ pub fn generate_rust_code(nodes: &[CanvasNode], assets: &[AssetEntry]) -> String
             let side_fn = if *is_left { "left" } else { "right" };
             out.push_str(&format!("    egui::SidePanel::{}({:?})\n", side_fn, id));
             out.push_str(&format!("        .default_width({:.1})\n", default_width));
+            out.push_str(
+                "        .width_range(120.0..=(ctx.screen_rect().width() * 0.45).max(160.0))\n",
+            );
+            out.push_str("        .resizable(true)\n");
             out.push_str("        .show(ctx, |ui| {\n");
+            out.push_str("            let side_w = ui.available_width();\n");
+            out.push_str("            ui.set_width(side_w);\n");
+            out.push_str("            ui.set_max_width(side_w);\n");
+            out.push_str("            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {\n");
+            out.push_str("                ui.set_max_width((side_w - 8.0).max(80.0));\n");
             for child in children {
-                emit_widget_code(child, assets, &mut out, 12);
+                emit_widget_code(child, assets, &mut out, 16);
             }
+            out.push_str("            });\n");
             out.push_str("        });\n\n");
         }
     }
 
-    // 3. Emit CentralPanel with any root-level widgets or layout containers
+    // 4. Emit CentralPanel with scrollable viewport so shrinking the window never cuts off content
     out.push_str("    egui::CentralPanel::default().show(ctx, |ui| {\n");
-    for node in nodes {
-        if !node.widget.is_root_only() {
-            emit_widget_code(node, assets, &mut out, 8);
+    let has_free_pos = nodes
+        .iter()
+        .any(|n| !n.widget.is_root_only() && n.free_pos);
+    if has_free_pos {
+        let mut content_w: f32 = 320.0;
+        let mut content_h: f32 = 320.0;
+        for node in nodes {
+            if !node.widget.is_root_only() && node.free_pos {
+                let w = if node.width > 1.0 { node.width } else { 240.0 };
+                let h = if node.height > 1.0 { node.height } else { 64.0 };
+                content_w = content_w.max(node.offset_x.max(0.0) + w + 32.0);
+                content_h = content_h.max(node.offset_y.max(0.0) + h + 32.0);
+            }
+        }
+        out.push_str("        egui::ScrollArea::both()\n");
+        out.push_str("            .auto_shrink([false, false])\n");
+        out.push_str("            .show(ui, |ui| {\n");
+        out.push_str("                let canvas_origin = ui.cursor().min;\n");
+        for node in nodes {
+            if !node.widget.is_root_only() {
+                if node.free_pos {
+                    let w = if node.width > 1.0 { node.width } else { 240.0 };
+                    let h = if node.height > 1.0 { node.height } else { 280.0 };
+                    out.push_str("                {\n");
+                    out.push_str(&format!(
+                        "                    let rect = egui::Rect::from_min_size(canvas_origin + egui::vec2({:.1}_f32, {:.1}_f32), egui::vec2({:.1}_f32, {:.1}_f32));\n",
+                        node.offset_x.max(0.0),
+                        node.offset_y.max(0.0),
+                        w,
+                        h,
+                    ));
+                    out.push_str("                    let mut child_ui = ui.new_child(egui::UiBuilder::new().max_rect(rect));\n");
+                    out.push_str("                    let ui = &mut child_ui;\n");
+                    if node.width > 1.0 {
+                        out.push_str(&format!(
+                            "                    ui.set_width({:.1}_f32);\n",
+                            node.width
+                        ));
+                        out.push_str(&format!(
+                            "                    ui.set_max_width({:.1}_f32);\n",
+                            node.width
+                        ));
+                    }
+                    emit_widget_inner(node, assets, &mut out, 20);
+                    out.push_str("                }\n");
+                } else {
+                    emit_widget_code(node, assets, &mut out, 16);
+                }
+            }
+        }
+        out.push_str(&format!(
+            "                ui.allocate_space(egui::vec2({:.1}_f32, {:.1}_f32));\n",
+            content_w, content_h
+        ));
+        out.push_str("            });\n");
+    } else {
+        let has_flow_nodes = nodes.iter().any(|n| !n.widget.is_root_only());
+        if has_flow_nodes {
+            out.push_str("        egui::ScrollArea::vertical().show(ui, |ui| {\n");
+            for node in nodes {
+                if !node.widget.is_root_only() {
+                    emit_widget_code(node, assets, &mut out, 12);
+                }
+            }
+            out.push_str("        });\n");
         }
     }
     out.push_str("    });\n\n");
@@ -235,6 +397,50 @@ fn emit_widget_code(node: &CanvasNode, assets: &[AssetEntry], out: &mut String, 
 }
 
 fn emit_widget_inner(node: &CanvasNode, assets: &[AssetEntry], out: &mut String, indent: usize) {
+    if node.text_color.is_some() || node.bg_color.is_some() {
+        let pad = " ".repeat(indent);
+        out.push_str(&format!("{}ui.scope(|ui| {{\n", pad));
+        if let Some([r, g, b]) = node.text_color {
+            out.push_str(&format!(
+                "{}    let tc = egui::Color32::from_rgb({}, {}, {});\n",
+                pad, r, g, b
+            ));
+            out.push_str(&format!("{}    ui.visuals_mut().override_text_color = Some(tc);\n", pad));
+            out.push_str(&format!("{}    ui.visuals_mut().widgets.noninteractive.fg_stroke.color = tc;\n", pad));
+            out.push_str(&format!("{}    ui.visuals_mut().widgets.inactive.fg_stroke.color = tc;\n", pad));
+        }
+        if let Some([r, g, b]) = node.bg_color {
+            let hr = r.saturating_add(20);
+            let hg = g.saturating_add(20);
+            let hb = b.saturating_add(20);
+            out.push_str(&format!(
+                "{}    let bg = egui::Color32::from_rgb({}, {}, {});\n",
+                pad, r, g, b
+            ));
+            out.push_str(&format!(
+                "{}    let bg_h = egui::Color32::from_rgb({}, {}, {});\n",
+                pad, hr, hg, hb
+            ));
+            out.push_str(&format!("{}    ui.visuals_mut().widgets.inactive.bg_fill = bg;\n", pad));
+            out.push_str(&format!("{}    ui.visuals_mut().widgets.inactive.weak_bg_fill = bg;\n", pad));
+            out.push_str(&format!("{}    ui.visuals_mut().widgets.hovered.bg_fill = bg_h;\n", pad));
+            out.push_str(&format!("{}    ui.visuals_mut().widgets.hovered.weak_bg_fill = bg_h;\n", pad));
+            out.push_str(&format!("{}    ui.visuals_mut().widgets.active.bg_fill = bg_h;\n", pad));
+            out.push_str(&format!("{}    ui.visuals_mut().widgets.active.weak_bg_fill = bg_h;\n", pad));
+        }
+        emit_widget_inner_unwrapped(node, assets, out, indent + 4);
+        out.push_str(&format!("{}}});\n", pad));
+    } else {
+        emit_widget_inner_unwrapped(node, assets, out, indent);
+    }
+}
+
+fn emit_widget_inner_unwrapped(
+    node: &CanvasNode,
+    assets: &[AssetEntry],
+    out: &mut String,
+    indent: usize,
+) {
     let pad = " ".repeat(indent);
     match &node.widget {
         WidgetNode::Horizontal { children } => {
@@ -297,12 +503,12 @@ fn emit_widget_inner(node: &CanvasNode, assets: &[AssetEntry], out: &mut String,
         WidgetNode::GridRow12 { gap, children, .. } => {
             out.push_str(&format!("{}{{\n", pad));
             out.push_str(&format!(
-                "{}    let avail_w = ui.available_width().max(120.0);\n",
+                "{}    let avail_w = (ui.available_width() - 2.0).max(60.0);\n",
                 pad
             ));
             out.push_str(&format!("{}    let gap = {:.1}_f32;\n", pad, gap));
             out.push_str(&format!(
-                "{}    let col_w = ((avail_w - gap * 11.0) / 12.0).max(8.0);\n",
+                "{}    let col_w = ((avail_w - gap * 11.0) / 12.0).max(4.0);\n",
                 pad
             ));
             // Pack children into wrapped 12-column rows
@@ -353,6 +559,67 @@ fn emit_widget_inner(node: &CanvasNode, assets: &[AssetEntry], out: &mut String,
             }
             out.push_str(&format!("{}}}\n", pad));
         }
+        WidgetNode::SplitView {
+            vertical_split,
+            ratio,
+            gap,
+            children,
+            ..
+        } => {
+            let r = ratio.clamp(0.15, 0.85);
+            out.push_str(&format!("{}{{\n", pad));
+            out.push_str(&format!(
+                "{}    let avail_w = ui.available_width().max(160.0);\n",
+                pad
+            ));
+            out.push_str(&format!("{}    let gap = {:.1}_f32;\n", pad, gap));
+            if *vertical_split {
+                out.push_str(&format!(
+                    "{}    let pane_a_w = ((avail_w - gap) * {:.3}_f32).max(60.0);\n",
+                    pad, r
+                ));
+                out.push_str(&format!(
+                    "{}    let pane_b_w = (avail_w - gap - pane_a_w).max(60.0);\n",
+                    pad
+                ));
+                out.push_str(&format!("{}    ui.horizontal_top(|ui| {{\n", pad));
+                out.push_str(&format!("{}        ui.set_max_width(avail_w);\n", pad));
+                out.push_str(&format!("{}        ui.spacing_mut().item_spacing.x = gap;\n", pad));
+                if let Some(first) = children.first() {
+                    out.push_str(&format!(
+                        "{}        ui.allocate_ui_with_layout(egui::vec2(pane_a_w, 0.0), egui::Layout::top_down(egui::Align::LEFT), |ui| {{\n",
+                        pad
+                    ));
+                    out.push_str(&format!("{}            ui.set_width(pane_a_w);\n", pad));
+                    out.push_str(&format!("{}            ui.set_max_width(pane_a_w);\n", pad));
+                    emit_widget_code(first, assets, out, indent + 12);
+                    out.push_str(&format!("{}        }});\n", pad));
+                }
+                if let Some(second) = children.get(1) {
+                    out.push_str(&format!(
+                        "{}        ui.allocate_ui_with_layout(egui::vec2(pane_b_w, 0.0), egui::Layout::top_down(egui::Align::LEFT), |ui| {{\n",
+                        pad
+                    ));
+                    out.push_str(&format!("{}            ui.set_width(pane_b_w);\n", pad));
+                    out.push_str(&format!("{}            ui.set_max_width(pane_b_w);\n", pad));
+                    emit_widget_code(second, assets, out, indent + 12);
+                    out.push_str(&format!("{}        }});\n", pad));
+                }
+                out.push_str(&format!("{}    }});\n", pad));
+            } else {
+                out.push_str(&format!("{}    ui.vertical(|ui| {{\n", pad));
+                for (idx, child) in children.iter().enumerate() {
+                    if idx > 0 {
+                        out.push_str(&format!("{}        ui.add_space(gap);\n", pad));
+                        out.push_str(&format!("{}        ui.separator();\n", pad));
+                        out.push_str(&format!("{}        ui.add_space(gap);\n", pad));
+                    }
+                    emit_widget_code(child, assets, out, indent + 8);
+                }
+                out.push_str(&format!("{}    }});\n", pad));
+            }
+            out.push_str(&format!("{}}}\n", pad));
+        }
         WidgetNode::CollapsingHeader {
             title,
             default_open,
@@ -368,13 +635,26 @@ fn emit_widget_inner(node: &CanvasNode, assets: &[AssetEntry], out: &mut String,
             out.push_str(&format!("{}}});\n", pad));
         }
         WidgetNode::Heading { text } => {
-            out.push_str(&format!("{}ui.heading({:?});\n", pad, text));
+            if node.text_style.is_custom() {
+                emit_styled_job_block(out, &pad, &node.text_style, 18.0, false, text, true);
+            } else {
+                out.push_str(&format!("{}ui.heading({:?});\n", pad, text));
+            }
         }
         WidgetNode::Button { label, action_fn } => {
             let event_key = clean_key(action_fn, "button.clicked");
-            out.push_str(&format!("{}if ui.button({:?}).clicked() {{\n", pad, label));
-            out.push_str(&format!("{}    bus.emit({:?});\n", pad, event_key));
-            out.push_str(&format!("{}}}\n", pad));
+            if node.text_style.is_custom() {
+                out.push_str(&format!("{}{{\n", pad));
+                emit_layout_job_var(out, &format!("{}    ", pad), &node.text_style, 14.0, false, label, "f32::INFINITY");
+                out.push_str(&format!("{}    if ui.button(job).clicked() {{\n", pad));
+                out.push_str(&format!("{}        bus.emit({:?});\n", pad, event_key));
+                out.push_str(&format!("{}    }}\n", pad));
+                out.push_str(&format!("{}}}\n", pad));
+            } else {
+                out.push_str(&format!("{}if ui.button({:?}).clicked() {{\n", pad, label));
+                out.push_str(&format!("{}    bus.emit({:?});\n", pad, event_key));
+                out.push_str(&format!("{}}}\n", pad));
+            }
         }
         WidgetNode::Switch { label, state_var } => {
             let key = clean_key(state_var, "switch.value");
@@ -393,8 +673,10 @@ fn emit_widget_inner(node: &CanvasNode, assets: &[AssetEntry], out: &mut String,
             let key = clean_key(state_var, "input.text");
             let ctor = if *multiline {
                 "egui::TextEdit::multiline(val)"
+            } else if node.free_pos {
+                "egui::TextEdit::singleline(val).desired_width((ui.available_width() - 4.0).max(48.0))"
             } else {
-                "egui::TextEdit::singleline(val).desired_width((ui.available_width() - 4.0).clamp(48.0, 260.0))"
+                "egui::TextEdit::singleline(val).desired_width((ui.available_width() - 38.0).clamp(48.0, 180.0))"
             };
             let mut edit_expr = ctor.to_owned();
             if *code_editor {
@@ -402,12 +684,53 @@ fn emit_widget_inner(node: &CanvasNode, assets: &[AssetEntry], out: &mut String,
             }
             if *multiline {
                 edit_expr.push_str(".desired_width(f32::INFINITY)");
+                if node.height > 24.0 {
+                    let h = if label.is_empty() {
+                        node.height
+                    } else {
+                        (node.height - 22.0).max(28.0)
+                    };
+                    let w = if node.width > 1.0 { node.width } else { 240.0 };
+                    edit_expr.push_str(&format!(".min_size(egui::vec2({:.1}_f32, {:.1}_f32))", w, h));
+                }
             }
             if !hint.is_empty() {
                 edit_expr.push_str(&format!(".hint_text({:?})", hint));
             }
+            if node.text_style.align != TextAlign::Left {
+                let halign = match node.text_style.align {
+                    TextAlign::Left | TextAlign::Justify => "egui::Align::LEFT",
+                    TextAlign::Center => "egui::Align::Center",
+                    TextAlign::Right => "egui::Align::RIGHT",
+                };
+                edit_expr.push_str(&format!(".horizontal_align({})", halign));
+            }
+            let has_layouter = node.text_style.is_custom();
+            if has_layouter {
+                edit_expr.push_str(".layouter(&mut layouter)");
+            }
+            let emit_layouter = |out: &mut String, p: &str| {
+                if has_layouter {
+                    out.push_str(&format!(
+                        "{}let mut layouter = |ui: &egui::Ui, string: &str, wrap_width: f32| {{\n",
+                        p
+                    ));
+                    emit_layout_job_var(
+                        out,
+                        &format!("{}    ", p),
+                        &node.text_style,
+                        14.0,
+                        *code_editor,
+                        "",
+                        "wrap_width",
+                    );
+                    out.push_str(&format!("{}    ui.fonts(|f| f.layout_job(job))\n", p));
+                    out.push_str(&format!("{}}};\n", p));
+                }
+            };
             if label.is_empty() {
                 out.push_str(&format!("{}{{\n", pad));
+                emit_layouter(out, &format!("{}    ", pad));
                 out.push_str(&format!(
                     "{}    let val = bus.strings.entry({:?}.to_owned()).or_default();\n",
                     pad, key
@@ -417,6 +740,7 @@ fn emit_widget_inner(node: &CanvasNode, assets: &[AssetEntry], out: &mut String,
             } else if *multiline {
                 out.push_str(&format!("{}{{\n", pad));
                 out.push_str(&format!("{}    ui.label({:?});\n", pad, label));
+                emit_layouter(out, &format!("{}    ", pad));
                 out.push_str(&format!(
                     "{}    let val = bus.strings.entry({:?}.to_owned()).or_default();\n",
                     pad, key
@@ -426,6 +750,7 @@ fn emit_widget_inner(node: &CanvasNode, assets: &[AssetEntry], out: &mut String,
             } else {
                 out.push_str(&format!("{}ui.horizontal(|ui| {{\n", pad));
                 out.push_str(&format!("{}    ui.label({:?});\n", pad, label));
+                emit_layouter(out, &format!("{}    ", pad));
                 out.push_str(&format!(
                     "{}    let val = bus.strings.entry({:?}.to_owned()).or_default();\n",
                     pad, key
@@ -641,6 +966,10 @@ fn emit_widget_inner(node: &CanvasNode, assets: &[AssetEntry], out: &mut String,
                 "{}            \"text\" if p.len() >= 4 => {{\n{}                if let (Ok(x), Ok(y)) = (p[1].parse::<f32>(), p[2].parse::<f32>()) {{\n{}                    painter.text(rect.min + egui::vec2(x, y), egui::Align2::LEFT_TOP, p[3..].join(\" \"), egui::FontId::proportional(14.0), egui::Color32::WHITE);\n{}                }}\n{}            }}\n",
                 pad, pad, pad, pad, pad
             ));
+            out.push_str(&format!(
+                "{}            \"ctext\" if p.len() >= 7 => {{\n{}                if let (Ok(x), Ok(y), Ok(r), Ok(g), Ok(b)) = (p[1].parse::<f32>(), p[2].parse::<f32>(), p[3].parse::<u8>(), p[4].parse::<u8>(), p[5].parse::<u8>()) {{\n{}                    painter.text(rect.min + egui::vec2(x, y), egui::Align2::LEFT_TOP, p[6..].join(\" \"), egui::FontId::proportional(15.0), egui::Color32::from_rgb(r, g, b));\n{}                }}\n{}            }}\n",
+                pad, pad, pad, pad, pad
+            ));
             out.push_str(&format!("{}            _ => {{}}\n", pad));
             out.push_str(&format!("{}        }}\n", pad));
             out.push_str(&format!("{}    }}\n", pad));
@@ -649,6 +978,79 @@ fn emit_widget_inner(node: &CanvasNode, assets: &[AssetEntry], out: &mut String,
                 pad, ev_key
             ));
             out.push_str(&format!("{}}}\n", pad));
+        }
+        WidgetNode::AnalogClock {
+            tz_var,
+            diameter,
+            show_tz_control,
+        } => {
+            let tz_key = clean_key(tz_var, "clock.tz_offset");
+            let d = diameter.clamp(80.0, 480.0);
+            out.push_str(&format!("{}ui.vertical_centered(|ui| {{\n", pad));
+            out.push_str(&format!(
+                "{}    let dial_size = {:.1}_f32;\n",
+                pad, d
+            ));
+            out.push_str(&format!(
+                "{}    let (response, painter) = ui.allocate_painter(egui::vec2(dial_size, dial_size), egui::Sense::hover());\n",
+                pad
+            ));
+            out.push_str(&format!("{}    let center = response.rect.center();\n", pad));
+            out.push_str(&format!("{}    let radius = (dial_size * 0.445).max(24.0);\n", pad));
+            out.push_str(&format!("{}    let scale = radius / 98.0;\n", pad));
+            out.push_str(&format!("{}    let brass_dark = egui::Color32::from_rgb(92, 68, 34);\n", pad));
+            out.push_str(&format!("{}    let brass_light = egui::Color32::from_rgb(196, 158, 86);\n", pad));
+            out.push_str(&format!("{}    let dial_cream = egui::Color32::from_rgb(245, 235, 210);\n", pad));
+            out.push_str(&format!("{}    let ink = egui::Color32::from_rgb(38, 28, 20);\n", pad));
+            out.push_str(&format!("{}    let second_red = egui::Color32::from_rgb(168, 36, 32);\n", pad));
+            out.push_str(&format!("{}    painter.circle_filled(center, radius + 9.0 * scale, brass_dark);\n", pad));
+            out.push_str(&format!("{}    painter.circle_stroke(center, radius + 9.0 * scale, egui::Stroke::new(2.0_f32, brass_light));\n", pad));
+            out.push_str(&format!("{}    painter.circle_filled(center, radius + 3.0 * scale, brass_light);\n", pad));
+            out.push_str(&format!("{}    painter.circle_filled(center, radius, dial_cream);\n", pad));
+            out.push_str(&format!("{}    painter.circle_stroke(center, radius - 3.0 * scale, egui::Stroke::new(1.0_f32, ink));\n", pad));
+            out.push_str(&format!("{}    painter.circle_stroke(center, radius - 11.0 * scale, egui::Stroke::new(0.8_f32, ink));\n", pad));
+            out.push_str(&format!("{}    for i in 0..60 {{\n", pad));
+            out.push_str(&format!("{}        let angle = (i as f32 / 60.0) * std::f32::consts::TAU;\n", pad));
+            out.push_str(&format!("{}        let dir = egui::vec2(angle.sin(), -angle.cos());\n", pad));
+            out.push_str(&format!("{}        let is_major = i % 5 == 0;\n", pad));
+            out.push_str(&format!("{}        let inner_r = if is_major {{ radius - 11.0 * scale }} else {{ radius - 7.5 * scale }};\n", pad));
+            out.push_str(&format!("{}        let outer_r = radius - 3.5 * scale;\n", pad));
+            out.push_str(&format!("{}        painter.line_segment([center + dir * inner_r, center + dir * outer_r], egui::Stroke::new(if is_major {{ 2.0_f32 }} else {{ 0.9_f32 }}, ink));\n", pad));
+            out.push_str(&format!("{}    }}\n", pad));
+            out.push_str(&format!("{}    let numerals = [\"XII\", \"I\", \"II\", \"III\", \"IV\", \"V\", \"VI\", \"VII\", \"VIII\", \"IX\", \"X\", \"XI\"];\n", pad));
+            out.push_str(&format!("{}    for (i, &num) in numerals.iter().enumerate() {{\n", pad));
+            out.push_str(&format!("{}        let angle = (i as f32 / 12.0) * std::f32::consts::TAU;\n", pad));
+            out.push_str(&format!("{}        let dir = egui::vec2(angle.sin(), -angle.cos());\n", pad));
+            out.push_str(&format!("{}        painter.text(center + dir * (radius - 24.0 * scale), egui::Align2::CENTER_CENTER, num, egui::FontId::proportional((13.0 * scale).max(8.0)), ink);\n", pad));
+            out.push_str(&format!("{}    }}\n", pad));
+            out.push_str(&format!("{}    let now_secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);\n", pad));
+            out.push_str(&format!("{}    let tz_hours = *bus.floats.entry({:?}.to_owned()).or_insert(0.0) as f64;\n", pad, tz_key));
+            out.push_str(&format!("{}    let local_secs = (now_secs + tz_hours * 3600.0).rem_euclid(43200.0);\n", pad));
+            out.push_str(&format!("{}    let sec_angle = ((local_secs % 60.0) / 60.0) as f32 * std::f32::consts::TAU;\n", pad));
+            out.push_str(&format!("{}    let min_angle = (((local_secs / 60.0) % 60.0) / 60.0) as f32 * std::f32::consts::TAU;\n", pad));
+            out.push_str(&format!("{}    let hour_angle = (((local_secs / 3600.0) % 12.0) / 12.0) as f32 * std::f32::consts::TAU;\n", pad));
+            out.push_str(&format!("{}    let draw_hand = |angle: f32, len: f32, tail: f32, hw: f32| {{\n", pad));
+            out.push_str(&format!("{}        let dir = egui::vec2(angle.sin(), -angle.cos());\n", pad));
+            out.push_str(&format!("{}        let perp = egui::vec2(angle.cos(), angle.sin());\n", pad));
+            out.push_str(&format!("{}        painter.add(egui::Shape::convex_polygon(vec![center - dir * tail, center + dir * (len * 0.18) + perp * hw, center + dir * len, center + dir * (len * 0.18) - perp * hw], ink, egui::Stroke::NONE));\n", pad));
+            out.push_str(&format!("{}    }};\n", pad));
+            out.push_str(&format!("{}    draw_hand(hour_angle, radius * 0.52, 12.0 * scale, 4.2 * scale);\n", pad));
+            out.push_str(&format!("{}    draw_hand(min_angle, radius * 0.76, 15.0 * scale, 2.8 * scale);\n", pad));
+            out.push_str(&format!("{}    let sec_dir = egui::vec2(sec_angle.sin(), -sec_angle.cos());\n", pad));
+            out.push_str(&format!("{}    painter.line_segment([center - sec_dir * (18.0 * scale), center + sec_dir * (radius * 0.84)], egui::Stroke::new(1.4_f32, second_red));\n", pad));
+            out.push_str(&format!("{}    painter.circle_filled(center - sec_dir * (14.0 * scale), 3.0 * scale, second_red);\n", pad));
+            out.push_str(&format!("{}    painter.circle_filled(center, 5.0 * scale, brass_dark);\n", pad));
+            out.push_str(&format!("{}    painter.circle_filled(center, 2.5 * scale, brass_light);\n", pad));
+            out.push_str(&format!("{}    ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));\n", pad));
+            if *show_tz_control {
+                out.push_str(&format!("{}    ui.add_space(4.0);\n", pad));
+                out.push_str(&format!("{}    ui.horizontal(|ui| {{\n", pad));
+                out.push_str(&format!("{}        ui.label(\"UTC Offset (h):\");\n", pad));
+                out.push_str(&format!("{}        let tz = bus.floats.entry({:?}.to_owned()).or_insert(0.0);\n", pad, tz_key));
+                out.push_str(&format!("{}        ui.add(egui::DragValue::new(tz).range(-12.0..=14.0).speed(0.5));\n", pad));
+                out.push_str(&format!("{}    }});\n", pad));
+            }
+            out.push_str(&format!("{}}});\n", pad));
         }
         WidgetNode::TopMenuBar { .. }
         | WidgetNode::BottomBar { .. }

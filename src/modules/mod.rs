@@ -1,4 +1,7 @@
+pub mod calculator;
+pub mod patience;
 pub mod pro_engines;
+pub mod sudoku;
 
 use std::collections::HashMap;
 use std::fs;
