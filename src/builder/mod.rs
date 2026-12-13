@@ -549,6 +549,31 @@ impl VisualBuilderApp {
         generate_rust_code(&self.nodes, &self.assets)
     }
 
+    pub fn aiep_snapshot(&self, theme: &ThemeConfig) -> crate::aiep_engine::StudioAiepEngine {
+        crate::aiep_engine::StudioAiepEngine::from_state(
+            self.next_id,
+            self.nodes.clone(),
+            theme.clone(),
+        )
+    }
+
+    pub fn apply_aiep_engine_state(
+        &mut self,
+        engine: crate::aiep_engine::StudioAiepEngine,
+        theme: &mut ThemeConfig,
+        summary: &str,
+    ) {
+        self.push_undo();
+        self.next_id = engine.next_id.max(1);
+        self.nodes = engine.nodes;
+        *theme = engine.theme;
+        self.multi_selected.clear();
+        self.selected_id = self.nodes.last().map(|n| n.id);
+        let snapshot = self.nodes.clone();
+        self.init_preview_defaults(&snapshot);
+        self.preview_log = format!("AIEP: {}", summary);
+    }
+
     pub fn reload_external_modules(&mut self, enable_id: Option<String>) {
         self.external_modules = load_external_modules();
         if let Some(id) = enable_id {

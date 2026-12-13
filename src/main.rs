@@ -1,4 +1,5 @@
 mod ai_assistant;
+mod aiep_engine;
 mod ast_import;
 mod builder;
 mod codegen;
@@ -175,9 +176,10 @@ impl eframe::App for StudioApp {
             self.ai.prefill_compiler_error(&err_log);
         }
 
-        // Show floating AI Code Assistant with live ui_layout.rs context
+        // Show floating AI Code Assistant with live ui_layout.rs + AIEP snapshot context
         let context_code = self.builder.generate_rust_code();
-        if let Some(action) = self.ai.show(ctx, &context_code) {
+        let aiep_snapshot = self.builder.aiep_snapshot(&self.theme_editor.config);
+        if let Some(action) = self.ai.show(ctx, &context_code, &aiep_snapshot) {
             match action {
                 AiAction::SavedMiniModule(mod_id) => {
                     self.builder.reload_external_modules(Some(mod_id.clone()));
@@ -191,12 +193,26 @@ impl eframe::App for StudioApp {
                     );
                     self.studio_status = msg;
                 }
+                AiAction::ApplyAiepState { engine, summary } => {
+                    self.builder.apply_aiep_engine_state(
+                        engine,
+                        &mut self.theme_editor.config,
+                        &summary,
+                    );
+                    self.studio_status = format!("AIEP updated canvas ({})", summary);
+                }
             }
         }
     }
 }
 
 fn main() -> eframe::Result<()> {
+    // If invoked with AIEP CLI arguments (info, schema, render, pipe, mcp, --help),
+    // dispatch straight to aiep-core's standard CLI without opening a GUI window.
+    if std::env::args().nth(1).is_some() {
+        aiep_core::run_cli(aiep_engine::StudioAiepEngine::default());
+    }
+
     let mut viewport = egui::ViewportBuilder::default().with_inner_size([1240.0, 760.0]);
     if let Some(icon) = load_app_icon_data() {
         viewport = viewport.with_icon(icon);
