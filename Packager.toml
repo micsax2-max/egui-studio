@@ -35,72 +35,40 @@ Code Inspector, AI Code Assistant, plug-and-play MiniModules, and standalone Car
 """
 category = "DeveloperTool"
 authors = ["egui Studio"]
-license = "MIT"
-out-dir = "./dist"
+out-dir = "target/release"
 
 # Binary produced by Cargo.toml
-[[binaries]]
-path = "egui_studio"
-main = true
-
-# Cross-platform icons (macOS .icns, Windows .ico, Linux PNGs)
-icons = [
-  "assets/icon_32.png",
-  "assets/icon_128.png",
-  "assets/icon_256.png",
-  "assets/icon.icns",
-  "assets/icon.ico",
+binaries = [
+  { path = "egui_studio", main = true } 
 ]
+# Cross-platform icons (macOS .icns, Windows .ico, Linux PNGs)
+
+
 
 # Runtime resources bundled with the app (UI icons, starter demo projects, and docs).
 # Note: Local LLM weights (`model/`) and Python venvs (`.venv/`) are intentionally
 # excluded to keep installers lightweight — connect LM Studio, Ollama, or a local
 # model folder at runtime via AI Code Assistant -> API & Local Model Settings.
+
 resources = [
+
   "assets/icons/dark/*.png",
   "assets/icons/light/*.png",
   "projects/*.json",
   "README.md",
   "GUIDE.md",
+  "assets"
 ]
 
-# -----------------------------------------------------------------------------
-# macOS (.app bundle & .dmg disk image — Apple Silicon & Intel)
-# -----------------------------------------------------------------------------
-[macos]
-minimum-system-version = "11.0"
-
-[dmg]
-window-size = { width = 660, height = 400 }
-app-position = { x = 180, y = 170 }
-application-folder-position = { x = 480, y = 170 }
-
-# -----------------------------------------------------------------------------
-# Windows (.exe NSIS installer)
-# -----------------------------------------------------------------------------
-[nsis]
-installer-icon = "assets/icon.ico"
-install-mode = "currentUser"
-display-language-selector = false
-
-# -----------------------------------------------------------------------------
-# Linux Debian / Ubuntu (.deb)
-# -----------------------------------------------------------------------------
-[deb]
-section = "devel"
-priority = "optional"
-# Runtime libraries for eframe/glow (OpenGL/X11/Wayland) and rfd (GTK3 file dialogs)
-depends = [
-  "libgtk-3-0",
-  "libgl1",
-  "libx11-6",
-  "libxcb1",
-  "libxkbcommon0",
+# Desired release installer and bundle formats
+formats = [
+  "dmg",      # macOS disk image
+  "app"       # macOS application bundle
 ]
 
-# -----------------------------------------------------------------------------
-# Linux AppImage (.AppImage)
-# -----------------------------------------------------------------------------
-[appimage]
-libs = []
-bins = []
+# Application icons for each platform
+icons = [
+  "assets/icon.ico",
+  "assets/icon.icns",
+  "assets/icon.png"
+]
